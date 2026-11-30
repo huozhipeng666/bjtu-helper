@@ -356,5 +356,10 @@ step(
   ['scripts/tests/test-couple-plans.mjs', BASE],
   { DATA_DIR: dataDir }
 )
+step('课程评价阶段 2 API（scripts/tests/test-evaluations.mjs）', process.execPath, [
+  'scripts/tests/test-evaluations.mjs',
+  BASE,
+  join(dataDir, 'bjtu-helper.db')
+])
 
 finish()

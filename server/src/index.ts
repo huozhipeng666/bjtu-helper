@@ -162,8 +162,21 @@ import { applyDdlDrafts, removeImportedDdl } from './ddlImport.js'
 import { campusRelayPoll, campusRelayResult, deviceRelayPoll, deviceRelayResult, relayStatus, withTransportUser } from './campusRelay.js'
 import { normalizeCourseCode } from './courseIdentity.js'
 import {
+  RATE_LIMIT_REPORT_PER_HOUR,
+  RATE_LIMIT_VOTE_PER_HOUR,
+  RATE_LIMIT_WRITE_PER_HOUR,
+  deleteEvaluation,
+  getCourseEvaluations,
+  getTeacherEvaluations,
+  isEvaluationsEnabled,
+  isEvaluationsReadonly,
   issueVerifiedEnrollmentsFromSchedule,
-  recordMisSyncArtifacts
+  listEvaluationReports,
+  moderateEvaluation,
+  recordMisSyncArtifacts,
+  reportEvaluation,
+  toggleEvaluationVote,
+  upsertEvaluation
 } from './evaluations.js'
 
 /** 课件路由用的会话查找器：把模块私有的 sessions.get 暴露成更友好的错误信息。 */
@@ -6411,6 +6424,169 @@ app.post('/api/ddl/import/remove', authenticate, requireRealUser, (req, res) => 
     if (!DDL_SOURCES.has(rawSource)) throw new HttpError(400, 'source 只能是 homework / phyvlab')
     const removed = removeImportedDdl(uid(req), rawSource as DdlSource)
     res.json({ ok: true, source: rawSource, removed })
+  } catch (err) {
+    fail(res, err)
+  }
+})
+
+/* ==================== 课程与授课教师评价（阶段 2） ====================
+   所有读写接口强制要求真实账号（authenticate + requireRealUser），游客一律 403；
+   管理审核接口要求 requireAdmin；写操作按 userId 限流，并受 EVALUATIONS_ENABLED /
+   EVALUATIONS_READONLY 运维降级开关控制。 */
+const evalWriteLimit = makeSlidingWindowLimiter(3600_000, RATE_LIMIT_WRITE_PER_HOUR)
+const evalVoteLimit = makeSlidingWindowLimiter(3600_000, RATE_LIMIT_VOTE_PER_HOUR)
+const evalReportLimit = makeSlidingWindowLimiter(3600_000, RATE_LIMIT_REPORT_PER_HOUR)
+
+function requireEvaluationsEnabled(_req: Request, _res: Response, next: NextFunction): void {
+  if (!isEvaluationsEnabled()) throw new HttpError(503, '课程评价功能暂未开放')
+  next()
+}
+
+function requireEvaluationsWritable(_req: Request, _res: Response, next: NextFunction): void {
+  if (isEvaluationsReadonly()) throw new HttpError(503, '课程评价当前处于只读维护状态，暂不支持提交或修改')
+  next()
+}
+
+app.get('/api/evaluations/course', authenticate, requireRealUser, requireEvaluationsEnabled, (req, res) => {
+  try {
+    const q = req.query
+    res.json(
+      getCourseEvaluations(uid(req), {
+        courseCode: typeof q.courseCode === 'string' ? q.courseCode : undefined,
+        courseName: typeof q.courseName === 'string' ? q.courseName : undefined,
+        teacher: typeof q.teacher === 'string' ? q.teacher : undefined,
+        termKey: typeof q.termKey === 'string' ? q.termKey : undefined,
+        sort: typeof q.sort === 'string' ? q.sort : undefined,
+        limit: q.limit !== undefined ? Number(q.limit) : undefined,
+        offset: q.offset !== undefined ? Number(q.offset) : undefined
+      })
+    )
+  } catch (err) {
+    fail(res, err)
+  }
+})
+
+app.get('/api/evaluations/teacher', authenticate, requireRealUser, requireEvaluationsEnabled, (req, res) => {
+  try {
+    const q = req.query
+    res.json(
+      getTeacherEvaluations(uid(req), {
+        teacherKey: typeof q.teacherKey === 'string' ? q.teacherKey : '',
+        courseKey: typeof q.courseKey === 'string' ? q.courseKey : undefined,
+        sort: typeof q.sort === 'string' ? q.sort : undefined,
+        limit: q.limit !== undefined ? Number(q.limit) : undefined,
+        offset: q.offset !== undefined ? Number(q.offset) : undefined
+      })
+    )
+  } catch (err) {
+    fail(res, err)
+  }
+})
+
+app.put(
+  '/api/evaluations',
+  authenticate,
+  requireRealUser,
+  requireEvaluationsEnabled,
+  requireEvaluationsWritable,
+  (req, res) => {
+    try {
+      const userId = uid(req)
+      if (!evalWriteLimit.hit(String(userId))) {
+        throw new HttpError(429, '提交或修改评价过于频繁，请稍后再试')
+      }
+      res.json(upsertEvaluation(userId, (req.body ?? {}) as Record<string, unknown>))
+    } catch (err) {
+      fail(res, err)
+    }
+  }
+)
+
+app.delete(
+  '/api/evaluations/:targetType/:id',
+  authenticate,
+  requireRealUser,
+  requireEvaluationsEnabled,
+  requireEvaluationsWritable,
+  (req, res) => {
+    try {
+      const userId = uid(req)
+      if (!evalWriteLimit.hit(String(userId))) {
+        throw new HttpError(429, '删除评价操作过于频繁，请稍后再试')
+      }
+      res.json(deleteEvaluation(userId, req.params.targetType, req.params.id))
+    } catch (err) {
+      fail(res, err)
+    }
+  }
+)
+
+app.post(
+  '/api/evaluations/:targetType/:id/vote',
+  authenticate,
+  requireRealUser,
+  requireEvaluationsEnabled,
+  requireEvaluationsWritable,
+  (req, res) => {
+    try {
+      const userId = uid(req)
+      if (!evalVoteLimit.hit(String(userId))) {
+        throw new HttpError(429, '点赞操作过于频繁，请稍后再试')
+      }
+      res.json(toggleEvaluationVote(userId, req.params.targetType, req.params.id))
+    } catch (err) {
+      fail(res, err)
+    }
+  }
+)
+
+app.post(
+  '/api/evaluations/:targetType/:id/report',
+  authenticate,
+  requireRealUser,
+  requireEvaluationsEnabled,
+  requireEvaluationsWritable,
+  (req, res) => {
+    try {
+      const userId = uid(req)
+      if (!evalReportLimit.hit(String(userId))) {
+        throw new HttpError(429, '举报操作过于频繁，请稍后再试')
+      }
+      res.json(
+        reportEvaluation(userId, req.params.targetType, req.params.id, (req.body ?? {}) as Record<string, unknown>)
+      )
+    } catch (err) {
+      fail(res, err)
+    }
+  }
+)
+
+app.get('/api/admin/evaluations/reports', authenticate, requireAdmin, (req, res) => {
+  try {
+    const q = req.query
+    res.json(
+      listEvaluationReports({
+        status: typeof q.status === 'string' ? q.status : undefined,
+        targetType: typeof q.targetType === 'string' ? q.targetType : undefined,
+        limit: q.limit !== undefined ? Number(q.limit) : undefined,
+        offset: q.offset !== undefined ? Number(q.offset) : undefined
+      })
+    )
+  } catch (err) {
+    fail(res, err)
+  }
+})
+
+app.post('/api/admin/evaluations/:targetType/:id/moderate', authenticate, requireAdmin, (req, res) => {
+  try {
+    res.json(
+      moderateEvaluation(
+        uid(req),
+        req.params.targetType,
+        req.params.id,
+        (req.body ?? {}) as Record<string, unknown>
+      )
+    )
   } catch (err) {
     fail(res, err)
   }

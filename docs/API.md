@@ -535,6 +535,28 @@
 ```
 > 该接口幂等：已拥有课程的用户会被跳过，论坛非空时也不会重复写入。用于把老用户升级到「带示例」版本。
 
+## 课程与授课教师评价（阶段 2）
+
+所有评价读写接口均要求已登录真实账号（`authenticate + requireRealUser`，游客返回 `403`）；写操作受 `EVALUATIONS_ENABLED`（默认 `1`）与 `EVALUATIONS_READONLY`（默认 `0`）开关及按 `userId` 的滑动窗口限流控制。
+
+- `GET /api/evaluations/course?courseCode=&courseName=&teacher=&termKey=&sort=helpful|newest&limit=20&offset=0`
+  - 返回课程聚合口碑 `summary`、授课教师分项统计 `teacherSummaries`、当前用户修读资格与时间窗 `eligibility`（含 `window`、`autoScoreBand`、`myCourseReview`、`myTeacherReviews`）、脱敏列表 `items` / `teacherItems` 与总数 `total`。
+- `GET /api/evaluations/teacher?teacherKey=&courseKey=&sort=helpful|newest&limit=20&offset=0`
+  - 返回教师跨课程聚合统计与脱敏评语列表。
+- `PUT /api/evaluations`（限流 20 次/小时）
+  - Body：`{ courseCode?, courseName, teacherName?, termKey?, termLabel?, courseReview?, teacherReview? }`。
+  - 校验教务修读凭证（`verified_enrollments` / `grades`）、开课满 7 天与修改截止期（`min(下学期开学前 1 天, 结课 + 60 天)`）、标签白名单（最多 5 个）及 `contentFilter` 敏感词规则；已结课且有成绩时服务端自动写入 `score_band`。
+- `DELETE /api/evaluations/:targetType/:id`（限流 20 次/小时）
+  - 截止期内允许作者本人删除（`admin_hidden` 禁止删除），同事务清理关联点赞与举报。
+- `POST /api/evaluations/:targetType/:id/vote`（限流 120 次/小时）
+  - 切换「有用」投票（每人每条限 1 票，禁止自赞）。
+- `POST /api/evaluations/:targetType/:id/report`（限流 20 次/小时）
+  - Body：`{ reason: 'abuse'|'privacy'|'spam'|'inaccurate'|'other', detail? }`；不同真实用户举报满 3 人自动折叠为 `auto_hidden`。
+- `GET /api/admin/evaluations/reports?status=open|dismissed|actioned&targetType=&limit=30&offset=0`（需管理员）
+  - 查询评价举报审核队列与目标评价摘要。
+- `POST /api/admin/evaluations/:targetType/:id/moderate`（需管理员）
+  - Body：`{ action: 'hide'|'restore'|'dismiss', note? }`；`hide` 置为 `admin_hidden` 并向作者发送 `system` 站内信。
+
 ## 开发代理
 
 Web 开发服务器（Vite，端口 5173）将 `/api` 代理到 `http://localhost:3001`，前端代码一律请求相对路径 `/api/...`。

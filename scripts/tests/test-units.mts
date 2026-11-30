@@ -74,6 +74,13 @@ import {
   evaluateEvalWindow,
   fallbackTermDatesFromGrade
 } from '../../server/src/evalWindow.ts'
+import {
+  checkSensitiveContent,
+  resetSensitiveWordsCache
+} from '../../server/src/contentFilter.ts'
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import { randomBytes } from 'node:crypto'
 import type { CoursewareNode } from '../../web/src/types.ts'
@@ -1612,6 +1619,42 @@ console.log('\n【课程评价】evalWindow 时间窗与截止期')
     courseEndDate: '2026-07-05',
     termEndDate: '2026-07-05'
   })
+}
+
+console.log('\n【课程评价】contentFilter 敏感词与隐私保护')
+{
+  ok('正常评语放行', checkSensitiveContent('老师讲得很清楚，2026-2027 学年作业适中，预计 80-89 分。').ok)
+  ok('空评语放行', checkSensitiveContent('   ').ok)
+
+  const rPhone = checkSensitiveContent('加我手机 138 1234 5678 交流')
+  ok('拦截带空格手机号', !rPhone.ok && rPhone.category === 'privacy')
+
+  const rDigits = checkSensitiveContent('我的学号是 24120001')
+  ok('拦截连续 >=7 位数字', !rDigits.ok && rDigits.category === 'privacy')
+
+  const rWx = checkSensitiveContent('有问题加微信：abc_12345')
+  ok('拦截微信号诱导', !rWx.ok && rWx.category === 'privacy')
+
+  const rAbuse = checkSensitiveContent('这门课真是太傻*逼\u200B了')
+  ok('拦截插字符与零宽字符混淆的辱骂词', !rAbuse.ok && rAbuse.category === 'abuse')
+
+  const rSpam = checkSensitiveContent('期末代 写，稳过')
+  ok('拦截拆字广告导流词', !rSpam.ok && rSpam.category === 'spam')
+
+  const tmpDir = mkdtempSync(join(tmpdir(), 'bjtu-cf-'))
+  const prevDataDir = process.env.DATA_DIR
+  try {
+    process.env.DATA_DIR = tmpDir
+    resetSensitiveWordsCache()
+    writeFileSync(join(tmpDir, 'sensitive-words.txt'), '# 注释行\n违禁测试词\n', 'utf8')
+    const rCustom = checkSensitiveContent('包含 违禁*测试词 的句子')
+    ok('支持 DATA_DIR/sensitive-words.txt 热加载拦截', !rCustom.ok && rCustom.category === 'custom')
+  } finally {
+    if (prevDataDir === undefined) delete process.env.DATA_DIR
+    else process.env.DATA_DIR = prevDataDir
+    resetSensitiveWordsCache()
+    rmSync(tmpDir, { recursive: true, force: true })
+  }
 }
 
 /* ---------------- 汇总 ---------------- */
