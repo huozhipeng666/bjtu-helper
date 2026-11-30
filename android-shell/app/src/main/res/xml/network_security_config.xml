@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  明文（http）放行名单。
+
+  为什么需要：物理实验站是 ASP.NET 老站，**只开 80 端口**，443 连不上（实测 TCP 超时）。
+  2026-10 学校换服务器后站点搬到裸 IP http://59.64.5.228（旧域名 wlsy.bjtu.edu.cn
+  已 404），而 targetSdk 28+ 默认禁止明文，不放行这两条，App 里「物理实验」永远打不开。
+
+  旧域名保留一条是为了让还装着旧版服务端的用户不至于立刻断掉。
+
+  只放行这两个主机，其余仍强制 https —— 不要图省事改成全局 usesCleartextTraffic="true"。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">59.64.5.228</domain>
+        <domain includeSubdomains="true">wlsy.bjtu.edu.cn</domain>
+    </domain-config>
+</network-security-config>

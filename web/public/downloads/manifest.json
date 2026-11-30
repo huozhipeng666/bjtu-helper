@@ -1,0 +1,19 @@
+{
+  "versionName": "1.11",
+  "versionCode": 12,
+  "fileName": "bjtu-helper-v1.11.apk",
+  "url": "/download/bjtu-helper-v1.11.apk",
+  "sizeBytes": 54589,
+  "sha256": "f4d735991207aafebc21d17d33bb74d73b3c86a23f1630748d201f7fae0e41e9",
+  "md5": "c7519e25c407bb605a027aa124a5c747",
+  "releasedAt": "2026-11-02",
+  "packageName": "com.bjtu.helper",
+  "osRequirement": "Android 7.0 及以上",
+  "minSdk": 24,
+  "changelog": [
+    "物理实验选课系统换服务器了：站点从 wlsy.bjtu.edu.cn 搬到新地址，App 内的设备通道（校园网直连）同步放行新主机",
+    "修复新站点页面缺少部分隐藏表单字段时「物理实验」登录直接报「表单发生变化」的问题",
+    "物理实验页面按新站点的 UTF-8 编码解析，实验名称、地点、教师不再乱码",
+    "旧域名仍然保留放行，暂未升级的网页端不受影响"
+  ]
+}

@@ -1,0 +1,55 @@
+# Docker 构建上下文排除（镜像里只需要源码，不需要数据与凭据）
+node_modules
+**/node_modules
+dist
+**/dist
+server/data
+server/server
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# 凭据与本地配置
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+local.properties
+
+# AI 助手 / 编辑器 / 版本控制
+.git
+.github
+.gitignore
+.workbuddy
+.workbuddy-ai
+.claude
+.cursor
+.idea
+.vscode
+
+# 与 Web 镜像无关的端
+android-shell
+docs
+
+# 临时文件与本地调研/评审材料
+*.log
+*.pid
+.npm-cache
+.edge*
+.smoke*-data
+*-verify*
+.tmp
+.tmp_*
+tmp-*.mjs
+_build
+.platform-tmp
+.run
+.rea
+reverse
+review-*
+小程序审核材料
+*.docx

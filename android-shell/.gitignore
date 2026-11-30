@@ -1,0 +1,11 @@
+# Android / Gradle 构建产物与本地环境（勿提交）
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/

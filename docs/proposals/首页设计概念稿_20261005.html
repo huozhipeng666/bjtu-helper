@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>交大小助手 · 首页设计概念稿</title>
+<!--
+  ⚠️ 这是一份「设计概念稿」，不是上线代码。
+     它独立存放在 docs/ 下，不参与 web/ 的构建，不修改任何站点文件。
+
+  ⚠️ 上线时必须改的两处（CSP 约束）：
+     1) 本文件末尾的 <script> 必须外置成同源 .js 文件 —— 应用 CSP 是 script-src 'self'，
+        内联脚本会被浏览器直接拦截。
+     2) 不能引用任何 CDN 字体 —— CSP 的 font-src 是 'self' data:，
+        中文字体走系统栈，拉丁字体自托管到 /fonts/。
+-->
+<style>
+/* ============================================================
+   概念稿样式域：所有选择器以 .lp- 为前缀，独立于应用的 styles.css
+   令牌不依赖应用的 --accent-h 运行时注入（落地页不会执行 applyAccent）
+   ============================================================ */
+:root[data-theme='dark'] {
+  --lp-bg: #0e1013;
+  --lp-bg-2: #15181d;
+  --lp-bg-3: #1b1f26;
+  --lp-card: rgba(255, 255, 255, 0.038);
+  --lp-card-solid: #15181d;
+  --lp-border: rgba(255, 255, 255, 0.09);
+  --lp-border-strong: rgba(255, 255, 255, 0.16);
+  --lp-text: #eef1f5;
+  --lp-text-2: #9aa3ae;
+  --lp-text-3: #646d7a;
+  --lp-accent: #3ca48c;
+  --lp-accent-2: #57c3a9;
+  --lp-accent-soft: rgba(60, 164, 140, 0.14);
+  --lp-accent-line: rgba(60, 164, 140, 0.4);
+  --lp-gold: #e5b567;
+  --lp-gold-soft: rgba(229, 181, 103, 0.13);
+  --lp-glass: rgba(255, 255, 255, 0.05);
+  --lp-nav: rgba(14, 16, 19, 0.72);
+  --lp-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --lp-hl: 0.055;
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --lp-bg: #f7f6f3;
+  --lp-bg-2: #ffffff;
+  --lp-bg-3: #f0eeea;
+  --lp-card: rgba(255, 255, 255, 0.9);
+  --lp-card-solid: #ffffff;
+  --lp-border: rgba(23, 32, 43, 0.1);
+  --lp-border-strong: rgba(23, 32, 43, 0.2);
+  --lp-text: #17202b;
+  --lp-text-2: #5c6875;
+  --lp-text-3: #8b96a5;
+  --lp-accent: #208870;
+  --lp-accent-2: #146b58;
+  --lp-accent-soft: rgba(32, 136, 112, 0.1);
+  --lp-accent-line: rgba(32, 136, 112, 0.35);
+  --lp-gold: #a9760f;
+  --lp-gold-soft: rgba(169, 118, 15, 0.12);
+  --lp-glass: rgba(255, 255, 255, 0.6);
+  --lp-nav: rgba(247, 246, 243, 0.78);
+  --lp-shadow: 0 20px 50px rgba(23, 40, 60, 0.13);
+  --lp-hl: 0.09;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html { overflow-x: hidden; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--lp-text);
+  background: var(--lp-bg);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+.lp-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+.lp-wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+.lp-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 13px 24px; border-radius: 999px; border: 1px solid transparent;
+  font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer;
+  transition: transform .18s cubic-bezier(.22,1,.36,1), box-shadow .18s, background .18s;
+  font-family: inherit; white-space: nowrap;
+}
+.lp-btn:active { transform: scale(.97); }
+.lp-btn-primary {
+  background: linear-gradient(135deg, var(--lp-accent), var(--lp-accent-2));
+  color: #fff; box-shadow: 0 8px 24px var(--lp-accent-soft);
+}
+.lp-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 34px var(--lp-accent-soft); }
+.lp-btn-ghost {
+  background: var(--lp-glass); color: var(--lp-text);
+  border-color: var(--lp-border-strong); backdrop-filter: blur(12px);
+}
+.lp-btn-ghost:hover { transform: translateY(-2px); border-color: var(--lp-accent-line); }
+
+/* ---------- 导航 ---------- */
+.lp-nav {
+  position: sticky; top: 0; z-index: 60;
+  background: var(--lp-nav);
+  backdrop-filter: blur(20px) saturate(1.5);
+  border-bottom: 1px solid transparent;
+  transition: border-color .3s, box-shadow .3s;
+}
+.lp-nav.is-scrolled { border-bottom-color: var(--lp-border); box-shadow: 0 6px 26px rgba(0,0,0,.16); }
+.lp-nav-in { display: flex; align-items: center; justify-content: space-between; height: 62px; gap: 16px; }
+.lp-logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
+.lp-logo-mark {
+  width: 30px; height: 30px; border-radius: 9px; flex: none;
+  background: linear-gradient(135deg, var(--lp-accent), var(--lp-accent-2));
+  display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 800;
+}
+.lp-nav-links { display: flex; gap: 26px; }
+.lp-nav-links a { color: var(--lp-text-2); text-decoration: none; font-size: 14.5px; transition: color .18s; }
+.lp-nav-links a:hover { color: var(--lp-text); }
+.lp-nav-right { display: flex; align-items: center; gap: 10px; }
+.lp-theme {
+  width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--lp-glass); border: 1px solid var(--lp-border); color: var(--lp-text-2);
+  cursor: pointer; font-size: 15px; line-height: 1;
+}
+.lp-theme:hover { color: var(--lp-text); border-color: var(--lp-border-strong); }
+.lp-nav .lp-btn { padding: 10px 18px; font-size: 14px; }
+
+/* ---------- Hero ---------- */
+.lp-hero { position: relative; overflow: hidden; padding: 74px 0 92px; }
+/* 双色极淡氛围灯：冷光用品牌青绿，暖光用金。透明度刻意压到极低（参考站为 12% / 8%） */
+.lp-hero::before {
+  content: ''; position: absolute; inset: -20% -10% auto;
+  height: 130%; pointer-events: none;
+  background:
+    radial-gradient(560px 340px at 16% 72%, var(--lp-accent-soft), transparent 70%),
+    radial-gradient(520px 320px at 86% 66%, var(--lp-gold-soft), transparent 70%);
+}
+/* 噪点：打散渐变色带，消除数码塑料感 */
+.lp-hero::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+}
+.lp-hero-grid {
+  position: relative; z-index: 2;
+  display: grid; grid-template-columns: 1.08fr .92fr; gap: 56px; align-items: center;
+}
+.lp-eyebrow {
+  display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 999px;
+  background: var(--lp-accent-soft); border: 1px solid var(--lp-accent-line);
+  color: var(--lp-accent); font-size: 12.5px; font-weight: 600; letter-spacing: .02em;
+  margin-bottom: 20px;
+}
+.lp-eyebrow .dot { width: 6px; height: 6px; border-radius: 99px; background: var(--lp-accent); }
+.lp-h1 {
+  margin: 0 0 18px; font-weight: 800; letter-spacing: -.035em; line-height: 1.06;
+  font-size: clamp(2.3rem, 5.1vw, 4.2rem);
+}
+.lp-h1 em {
+  font-style: normal;
+  background: linear-gradient(100deg, var(--lp-accent), var(--lp-gold));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.lp-hero p.lead {
+  margin: 0 0 30px; color: var(--lp-text-2); font-size: clamp(15px, 1.5vw, 17px);
+  line-height: 1.75; max-width: 30em;
+}
+.lp-cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.lp-trust { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 26px; }
+.lp-trust span { display: flex; align-items: center; gap: 6px; color: var(--lp-text-3); font-size: 13px; }
+.lp-trust i { color: var(--lp-accent); font-style: normal; }
+
+/* 真机演示框（正式版这里换成真机截图） */
+.lp-phone {
+  width: min(300px, 100%); margin-left: auto; aspect-ratio: 9 / 18.5;
+  border-radius: 34px; padding: 9px;
+  background: linear-gradient(160deg, var(--lp-border-strong), var(--lp-border));
+  box-shadow: var(--lp-shadow); transform: rotate(-3deg);
+}
+.lp-phone-in {
+  width: 100%; height: 100%; border-radius: 26px; overflow: hidden;
+  background: var(--lp-bg-2); border: 1px solid var(--lp-border);
+  display: flex; flex-direction: column; padding: 14px 13px; gap: 10px;
+}
+.lp-ph-top { display: flex; align-items: center; justify-content: space-between; }
+.lp-ph-av { width: 26px; height: 26px; border-radius: 99px; background: var(--lp-accent-soft); border: 1px solid var(--lp-accent-line); }
+.lp-ph-week { font-size: 10.5px; color: var(--lp-text-3); letter-spacing: .06em; }
+.lp-ph-card {
+  border-radius: 12px; padding: 10px; border: 1px solid var(--lp-border);
+  background: var(--lp-card); display: flex; flex-direction: column; gap: 6px;
+}
+.lp-ph-bar { height: 7px; border-radius: 4px; background: var(--lp-border-strong); }
+.lp-ph-bar.w70 { width: 70%; } .lp-ph-bar.w45 { width: 45%; } .lp-ph-bar.w88 { width: 88%; }
+.lp-ph-bar.accent { background: var(--lp-accent-line); }
+.lp-ph-tag {
+  align-self: flex-start; font-size: 9.5px; padding: 2px 7px; border-radius: 999px;
+  background: var(--lp-gold-soft); color: var(--lp-gold); border: 1px solid transparent;
+}
+.lp-ph-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 2px; }
+.lp-ph-cell { height: 15px; border-radius: 3px; background: var(--lp-border); }
+.lp-ph-cell.on { background: var(--lp-accent-line); }
+.lp-ph-note { margin-top: auto; font-size: 10px; color: var(--lp-text-3); text-align: center; }
+
+/* ---------- 通用区块 ---------- */
+.lp-sec { padding: 86px 0; position: relative; }
+.lp-sec-head { max-width: 42em; margin-bottom: 44px; }
+.lp-sec-head .lp-eyebrow { margin-bottom: 14px; }
+.lp-h2 {
+  margin: 0 0 14px; font-weight: 750; letter-spacing: -.03em; line-height: 1.15;
+  font-size: clamp(1.65rem, 3vw, 2.5rem);
+}
+.lp-sec-head p { margin: 0; color: var(--lp-text-2); font-size: 15.5px; line-height: 1.75; }
+.lp-alt { background: var(--lp-bg-2); border-top: 1px solid var(--lp-border); border-bottom: 1px solid var(--lp-border); }
+
+/* ---------- 特性卡 ---------- */
+.lp-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.lp-card {
+  padding: 26px 24px; border-radius: 18px; border: 1px solid var(--lp-border);
+  background: var(--lp-card); backdrop-filter: blur(14px);
+  transition: transform .25s cubic-bezier(.22,1,.36,1), border-color .25s;
+}
+.lp-card:hover { transform: translateY(-4px); border-color: var(--lp-border-strong); }
+.lp-ico {
+  width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--lp-accent-soft); border: 1px solid var(--lp-accent-line);
+  color: var(--lp-accent); font-size: 19px; margin-bottom: 16px;
+}
+.lp-card h3 { margin: 0 0 9px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.lp-card p { margin: 0; color: var(--lp-text-2); font-size: 14px; line-height: 1.72; }
+
+/* ---------- 数据区 ---------- */
+.lp-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.lp-stat { padding: 22px 20px; border-radius: 16px; border: 1px solid var(--lp-border); background: var(--lp-card); }
+.lp-stat b {
+  display: block; font-size: clamp(1.85rem, 3.6vw, 2.7rem); font-weight: 700;
+  letter-spacing: -.04em; line-height: 1.05; color: var(--lp-text);
+}
+.lp-stat b small { font-size: .45em; font-weight: 600; color: var(--lp-text-3); margin-left: 3px; letter-spacing: 0; }
+.lp-stat em { display: block; font-style: normal; font-size: 13.5px; font-weight: 600; margin: 9px 0 5px; color: var(--lp-accent); }
+.lp-stat span { font-size: 12.5px; color: var(--lp-text-3); line-height: 1.6; display: block; }
+.lp-placeholder-note {
+  margin-top: 16px; font-size: 12.5px; color: var(--lp-text-3);
+  border-left: 2px solid var(--lp-gold); padding-left: 11px; line-height: 1.7;
+}
+
+/* ---------- 三步 ---------- */
+.lp-steps { display: grid; gap: 14px; }
+.lp-step {
+  display: grid; grid-template-columns: 66px 1fr; gap: 20px; align-items: start;
+  padding: 22px 24px; border-radius: 16px; border: 1px solid var(--lp-border); background: var(--lp-card);
+}
+.lp-step-n {
+  font-size: 26px; font-weight: 700; letter-spacing: -.04em; color: var(--lp-accent); opacity: .85;
+}
+.lp-step h3 { margin: 0 0 6px; font-size: 16.5px; font-weight: 700; }
+.lp-step p { margin: 0; color: var(--lp-text-2); font-size: 14px; line-height: 1.7; }
+
+/* ---------- 下载区 ---------- */
+.lp-dl { display: grid; grid-template-columns: 1.05fr .95fr; gap: 20px; align-items: start; }
+.lp-panel {
+  padding: 28px 26px; border-radius: 20px; border: 1px solid var(--lp-border);
+  background: var(--lp-card); backdrop-filter: blur(14px);
+}
+.lp-panel h3 { margin: 0 0 4px; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.lp-panel .sub { margin: 0 0 20px; color: var(--lp-text-3); font-size: 13px; }
+.lp-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--lp-border); border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
+.lp-meta div { background: var(--lp-bg-2); padding: 12px 14px; }
+.lp-meta dt { font-size: 11.5px; color: var(--lp-text-3); margin: 0 0 3px; }
+.lp-meta dd { margin: 0; font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
+.lp-hash {
+  display: flex; align-items: center; gap: 10px; padding: 11px 13px; border-radius: 11px;
+  background: var(--lp-bg-3); border: 1px solid var(--lp-border); margin-bottom: 8px;
+}
+.lp-hash code {
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px;
+  color: var(--lp-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;
+}
+.lp-copy {
+  flex: none; padding: 5px 11px; border-radius: 8px; font-size: 12px; cursor: pointer;
+  background: var(--lp-glass); border: 1px solid var(--lp-border-strong);
+  color: var(--lp-text-2); font-family: inherit;
+}
+.lp-copy:hover { color: var(--lp-accent); border-color: var(--lp-accent-line); }
+.lp-hint { font-size: 11.5px; color: var(--lp-text-3); margin: 0 0 20px; line-height: 1.65; }
+.lp-log { border-top: 1px solid var(--lp-border); padding-top: 16px; margin-top: 4px; }
+.lp-log h4 { margin: 0 0 10px; font-size: 13px; font-weight: 650; color: var(--lp-text-2); letter-spacing: .02em; }
+.lp-log ul { margin: 0; padding-left: 18px; }
+.lp-log li { font-size: 13.5px; color: var(--lp-text-2); line-height: 1.8; }
+.lp-safe { display: grid; gap: 9px; }
+.lp-safe div {
+  display: grid; grid-template-columns: 20px 1fr; gap: 10px; font-size: 13.2px;
+  color: var(--lp-text-2); line-height: 1.68;
+}
+.lp-safe i { font-style: normal; color: var(--lp-gold); }
+.lp-qr-row { display: flex; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
+.lp-qr {
+  width: 118px; text-align: center; font-size: 11.5px; color: var(--lp-text-3);
+}
+.lp-qr-box {
+  width: 118px; height: 118px; border-radius: 12px; margin-bottom: 7px;
+  border: 1px dashed var(--lp-border-strong); background: var(--lp-bg-3);
+  display: grid; place-items: center; color: var(--lp-text-3); font-size: 11.5px;
+  line-height: 1.4; padding: 8px;
+}
+
+/* ---------- FAQ ---------- */
+.lp-faq { display: grid; gap: 1px; background: var(--lp-border); border-radius: 16px; overflow: hidden; border: 1px solid var(--lp-border); }
+.lp-faq details { background: var(--lp-bg-2); }
+.lp-faq summary {
+  list-style: none; cursor: pointer; padding: 17px 22px; font-size: 15px; font-weight: 600;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+}
+.lp-faq summary::-webkit-details-marker { display: none; }
+.lp-faq summary::after { content: '+'; color: var(--lp-text-3); font-size: 19px; font-weight: 400; flex: none; }
+.lp-faq details[open] summary::after { content: '−'; color: var(--lp-accent); }
+.lp-faq .a { padding: 0 22px 19px; color: var(--lp-text-2); font-size: 14px; line-height: 1.78; }
+
+/* ---------- 隐私 ---------- */
+.lp-priv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.lp-priv div {
+  padding: 20px 22px; border-radius: 15px; border: 1px solid var(--lp-border);
+  background: var(--lp-card); font-size: 13.8px; color: var(--lp-text-2); line-height: 1.75;
+}
+.lp-priv b { display: block; color: var(--lp-text); font-size: 14.5px; margin-bottom: 7px; font-weight: 700; }
+
+/* ---------- 结尾 CTA / 页脚 ---------- */
+.lp-end { padding: 92px 0; text-align: center; position: relative; overflow: hidden; }
+.lp-end::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(520px 300px at 50% 100%, var(--lp-accent-soft), transparent 70%);
+}
+.lp-end-in { position: relative; z-index: 2; }
+.lp-end h2 {
+  margin: 0 0 14px; font-size: clamp(1.8rem, 3.6vw, 2.9rem); font-weight: 780; letter-spacing: -.035em;
+}
+.lp-end p { margin: 0 auto 30px; color: var(--lp-text-2); max-width: 30em; }
+.lp-end .lp-cta-row { justify-content: center; }
+.lp-foot { border-top: 1px solid var(--lp-border); padding: 30px 0 44px; color: var(--lp-text-3); font-size: 12.8px; }
+.lp-foot-in { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.lp-foot a { color: var(--lp-text-3); text-decoration: none; }
+.lp-foot a:hover { color: var(--lp-accent); }
+
+/* 滚动显隐：初始位移 14px，位移类动画才用统一曲线 */
+.lp-rv { opacity: 0; transform: translateY(14px); transition: opacity .6s cubic-bezier(.22,1,.36,1), transform .6s cubic-bezier(.22,1,.36,1); }
+.lp-rv.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .lp-rv { opacity: 1; transform: none; transition: none; } html { scroll-behavior: auto; } }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1023px) {
+  .lp-hero-grid { grid-template-columns: 1fr; gap: 44px; }
+  .lp-phone { margin: 0 auto; transform: none; }
+  .lp-cards { grid-template-columns: 1fr 1fr; }
+  .lp-stats { grid-template-columns: 1fr 1fr; }
+  .lp-dl { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .lp-nav-links { display: none; }
+  .lp-sec { padding: 62px 0; }
+  .lp-hero { padding: 48px 0 66px; }
+  .lp-cards { grid-template-columns: 1fr; }
+  .lp-priv { grid-template-columns: 1fr; }
+  .lp-step { grid-template-columns: 1fr; gap: 8px; }
+  .lp-cta-row .lp-btn { width: 100%; }
+  .lp-meta { grid-template-columns: 1fr; }
+}
+
+/* 概念稿专属：区块序号徽标，正式上线应删除 */
+.lp-anno {
+  position: absolute; top: 18px; right: 22px; z-index: 5;
+  font-family: ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: .06em;
+  color: var(--lp-text-3); border: 1px dashed var(--lp-border-strong);
+  border-radius: 999px; padding: 3px 10px; background: var(--lp-bg);
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 0 导航 ===== -->
+<nav class="lp-nav" id="nav">
+  <div class="lp-wrap lp-nav-in">
+    <div class="lp-logo">
+      <span class="lp-logo-mark">交</span>
+      交大小助手
+    </div>
+    <div class="lp-nav-links">
+      <a href="#features">功能</a>
+      <a href="#stats">成果</a>
+      <a href="#download">下载</a>
+      <a href="#faq">常见问题</a>
+      <a href="#contact">联系</a>
+    </div>
+    <div class="lp-nav-right">
+      <button class="lp-theme" id="themeBtn" title="切换深浅色" aria-label="切换深浅色">◐</button>
+      <a class="lp-btn lp-btn-primary" href="#">立即使用 →</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ===== 1 Hero ===== -->
+<header class="lp-hero">
+  <span class="lp-anno">区块 1 · HERO</span>
+  <div class="lp-wrap lp-hero-grid">
+    <div>
+      <span class="lp-eyebrow"><span class="dot"></span>北京交通大学 · 学生自研</span>
+      <h1 class="lp-h1">课表、DDL、考试，<br /><em>一个页面全管住。</em></h1>
+      <p class="lead">
+        用学号一键导入本学期课表，自动读取课名、时间、教室与学分，
+        作业与考试自动生成倒计时。免费使用，<strong style="color:var(--lp-text)">无需注册即可先看看</strong>。
+      </p>
+      <div class="lp-cta-row">
+        <a class="lp-btn lp-btn-primary" href="#">立即开始使用</a>
+        <a class="lp-btn lp-btn-ghost" href="#download">下载 Android 版</a>
+      </div>
+      <div class="lp-trust">
+        <span><i>✓</i>免登录试用</span>
+        <span><i>✓</i>不要手机号</span>
+        <span><i>✓</i>无广告</span>
+        <span><i>✓</i>数据可导出</span>
+      </div>
+    </div>
+    <div class="lp-phone">
+      <div class="lp-phone-in">
+        <div class="lp-ph-top">
+          <span class="lp-ph-av"></span>
+          <span class="lp-ph-week lp-mono">第 3 周 · 周一</span>
+        </div>
+        <div class="lp-ph-card">
+          <span class="lp-ph-tag">今天截止</span>
+          <span class="lp-ph-bar accent w70"></span>
+          <span class="lp-ph-bar w45"></span>
+        </div>
+        <div class="lp-ph-card">
+          <span class="lp-ph-bar accent w88"></span>
+          <div class="lp-ph-grid">
+            <span class="lp-ph-cell on"></span><span class="lp-ph-cell"></span>
+            <span class="lp-ph-cell on"></span><span class="lp-ph-cell on"></span>
+            <span class="lp-ph-cell"></span>
+          </div>
+        </div>
+        <div class="lp-ph-card">
+          <span class="lp-ph-bar w70"></span>
+          <span class="lp-ph-bar w45"></span>
+        </div>
+        <p class="lp-ph-note">正式版此处放真机截图（M1）</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ===== 3 三个核心能力 ===== -->
+<section class="lp-sec" id="features">
+  <span class="lp-anno">区块 3 · 核心能力</span>
+  <div class="lp-wrap">
+    <div class="lp-sec-head lp-rv">
+      <span class="lp-eyebrow"><span class="dot"></span>核心能力</span>
+      <h2 class="lp-h2">你需要的，都在这里了。</h2>
+      <p>不追求功能多，只把开学时最折腾的三件事做顺。</p>
+    </div>
+    <div class="lp-cards">
+      <div class="lp-card lp-rv">
+        <div class="lp-ico">⇣</div>
+        <h3>一键导入课表</h3>
+        <p>填学号与教务密码，自动读取本学期课名、上课时间、教室与学分。也支持上传课表截图识别。</p>
+      </div>
+      <div class="lp-card lp-rv">
+        <div class="lp-ico">◷</div>
+        <h3>DDL 与考试倒计时</h3>
+        <p>作业、考试统一管理，按紧急程度自动排序，今天截止的高亮提醒，不会再漏交。</p>
+      </div>
+      <div class="lp-card lp-rv">
+        <div class="lp-ico">⌘</div>
+        <h3>写入系统日历</h3>
+        <p>课表一键同步到手机日历，提前 10 分钟提醒，不打开 App 也能收到，离线同样有效。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 4 数据成果 ===== -->
+<section class="lp-sec lp-alt" id="stats">
+  <span class="lp-anno">区块 4 · 数据（占位示意）</span>
+  <div class="lp-wrap">
+    <div class="lp-sec-head lp-rv">
+      <span class="lp-eyebrow"><span class="dot"></span>使用情况</span>
+      <h2 class="lp-h2">已经有人在用了。</h2>
+      <p>下面这四组数字，正式版会从服务端真实统计接口读取；<strong style="color:var(--lp-text)">取不到就不显示，绝不写假数</strong>。</p>
+    </div>
+    <div class="lp-stats">
+      <div class="lp-stat lp-rv">
+        <b class="lp-mono">—</b>
+        <em>门课程已导入</em>
+        <span>来自同学们的课表数据</span>
+      </div>
+      <div class="lp-stat lp-rv">
+        <b class="lp-mono">—</b>
+        <em>条 DDL 已记录</em>
+        <span>作业与考试截止时间</span>
+      </div>
+      <div class="lp-stat lp-rv">
+        <b class="lp-mono">—</b>
+        <em>位同学在用</em>
+        <span>注册与游客身份合计</span>
+      </div>
+      <div class="lp-stat lp-rv">
+        <b class="lp-mono">7×24<small>h</small></b>
+        <em>服务在线</em>
+        <span>自建服务器，非商用托管</span>
+      </div>
+    </div>
+    <p class="lp-placeholder-note">
+      概念稿说明：数字用等宽字体呈现，是本套视觉语言里"高级感"的重要来源。
+      正式版是否公开真实统计，取决于你对「待确认事项 D4」的决定。
+    </p>
+  </div>
+</section>
+
+<!-- ===== 5 三步上手 ===== -->
+<section class="lp-sec">
+  <span class="lp-anno">区块 5 · 三步上手</span>
+  <div class="lp-wrap">
+    <div class="lp-sec-head lp-rv">
+      <span class="lp-eyebrow"><span class="dot"></span>三步开始</span>
+      <h2 class="lp-h2">三分钟，把这一学期理清楚。</h2>
+    </div>
+    <div class="lp-steps">
+      <div class="lp-step lp-rv">
+        <span class="lp-step-n lp-mono">01</span>
+        <div><h3>打开网页，或下载 App</h3>
+          <p>网页版打开就能用，不用注册；手机上下载 App 可以解锁日历提醒与离线查看。</p></div>
+      </div>
+      <div class="lp-step lp-rv">
+        <span class="lp-step-n lp-mono">02</span>
+        <div><h3>一键导入本学期课表</h3>
+          <p>输入学号与教务密码，课名、时间、教室、学分自动读进来；也可以直接传课表截图识别。</p></div>
+      </div>
+      <div class="lp-step lp-rv">
+        <span class="lp-step-n lp-mono">03</span>
+        <div><h3>加上作业与考试，交给它盯</h3>
+          <p>记下截止时间，它按紧急度排序提醒；考试信息也能从教务系统一键抓取生成。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 7 下载区 ===== -->
+<section class="lp-sec lp-alt" id="download">
+  <span class="lp-anno">区块 7 · 下载入口</span>
+  <div class="lp-wrap">
+    <div class="lp-sec-head lp-rv">
+      <span class="lp-eyebrow"><span class="dot"></span>Android 客户端</span>
+      <h2 class="lp-h2">装一个 App，课表能进系统日历。</h2>
+      <p>网页版功能齐全；装上 App 之后，课表可以写进手机日历，提前 10 分钟提醒，离线也能看。</p>
+    </div>
+    <div class="lp-dl">
+      <!-- 版本卡：真实数据取自 dist/交大小助手-v1.1.apk 实测 -->
+      <div class="lp-panel lp-rv">
+        <h3>交大小助手 · Android 版</h3>
+        <p class="sub">包名 com.bjtu.helper · 仅在本站分发</p>
+        <dl class="lp-meta">
+          <div><dt>版本</dt><dd class="lp-mono">v1.1（2）</dd></div>
+          <div><dt>更新日期</dt><dd class="lp-mono">2026-09-03</dd></div>
+          <div><dt>文件大小</dt><dd class="lp-mono">864 KB</dd></div>
+          <div><dt>系统要求</dt><dd class="lp-mono">Android 7.0+</dd></div>
+        </dl>
+        <div class="lp-hash">
+          <code id="sha">5765d5bc1e144dfe1660d1e4790c27c719a3fc008c1ae0ab69c5f77f229903d7</code>
+          <button class="lp-copy" id="copyBtn">复制</button>
+        </div>
+        <p class="lp-hint">SHA-256 校验值 · 下载后核对，不一致请勿安装</p>
+        <a class="lp-btn lp-btn-primary" href="#" style="width:100%">下载安装包（864 KB）</a>
+        <div class="lp-log">
+          <h4>更新日志 · v1.1</h4>
+          <ul>
+            <li>新增课表「日 / 周 / 月」三视图</li>
+            <li>本周页新增 DDL 横幅提醒</li>
+            <li>页面切换动画优化</li>
+            <li>课表照片识别支持后台进行</li>
+          </ul>
+          <p class="lp-hint" style="margin:10px 0 0">待确认 M3：以上内容需你复核或替换。</p>
+        </div>
+      </div>
+
+      <!-- 安全提示 -->
+      <div class="lp-panel lp-rv">
+        <h3>安装前请读一下</h3>
+        <p class="sub">这些都是事实说明，不是免责声明</p>
+        <div class="lp-safe">
+          <div><i>▲</i><span><strong>提示「未知来源」是正常的。</strong>这个 App 没有上架任何应用商店，需要在系统设置里允许该来源安装。</span></div>
+          <div><i>▲</i><span><strong>当前是 debug 签名版本。</strong>仅用于校园内部分发，未做发布签名，部分手机管家可能会提示风险。</span></div>
+          <div><i>▲</i><span><strong>只申请三个权限：</strong>联网、写入日历、拍照（用于识别课表，可拒绝）。不申请通讯录、短信、定位，也不后台常驻。</span></div>
+          <div><i>▲</i><span><strong>请只从本站下载。</strong>其他渠道的安装包请勿信任；下载后可用上面给出的 SHA-256 自行校验。</span></div>
+          <div><i>★</i><span>电脑上校验命令：<code class="lp-mono" style="font-size:12px">certutil -hashfile 文件名 SHA256</code></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 9 FAQ ===== -->
+<section class="lp-sec" id="faq">
+  <span class="lp-anno">区块 9 · FAQ</span>
+  <div class="lp-wrap">
+    <div class="lp-sec-head lp-rv">
+      <span class="lp-eyebrow"><span class="dot"></span>常见问题</span>
+      <h2 class="lp-h2">你可能想问的。</h2>
+    </div>
+    <div class="lp-faq lp-rv">
+      <details open><summary>需要注册才能用吗？</summary>
+        <div class="a">不需要。打开网页就是一个可以正常使用的账号，可以直接导入课表、记 DDL。之后想换设备继续用，再注册把数据保存到账号里，未登录期间的数据会自动带过去。</div></details>
+      <details><summary>要收费吗？</summary>
+        <div class="a">不收。这是同学自己做的工具，跑在校内自建的服务器上，目前没有任何付费功能。</div></details>
+      <details><summary>会把我的教务密码存下来吗？</summary>
+        <div class="a">密码经散列后存储，服务端不保存明文；用于登录学校门户的凭据只在导入课表的那一刻使用。具体实现会在首页「隐私与数据说明」区块里写清楚，且必须与代码一致。</div></details>
+      <details><summary>安装时提示「未知来源」怎么办？</summary>
+        <div class="a">这是正常现象，因为 App 没有走应用商店分发。在手机的「设置 → 安全 → 安装未知应用」里允许浏览器或文件管理器安装即可。</div></details>
+      <details><summary>iPhone 能用吗？</summary>
+        <div class="a">网页版在 iPhone 上可以正常使用；写入系统日历的提醒功能目前只有 Android 客户端支持。</div></details>
+      <details><summary>换手机之后数据还在吗？</summary>
+        <div class="a">注册并登录后，课表、DDL 与考试都保存在账号里，换设备登录即可看到。未登录状态下数据仅保存在本机。</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 8 隐私说明 ===== -->
+<section class="lp-sec lp-alt">
+  <span class="lp-anno">区块 8 · 隐私说明（内容需你核对）</span>
+  <div class="lp-wrap">
+    <div class="lp-sec-head lp-rv">
+      <span class="lp-eyebrow"><span class="dot"></span>隐私与数据</span>
+      <h2 class="lp-h2">说清楚它对你做了什么、没做什么。</h2>
+      <p>下面每一条都必须与代码实际行为一致；<strong style="color:var(--lp-text)">写不实的承诺，比不写更糟</strong>。</p>
+    </div>
+    <div class="lp-priv lp-rv">
+      <div><b>密码怎么存</b>账号密码经异步 scrypt 散列后存储，服务端不保留明文；教务密码仅用于当次课表导入。</div>
+      <div><b>数据存在哪</b>存在项目自建的服务器上，不接入第三方统计或广告平台，不做用户画像。</div>
+      <div><b>不做的事</b>不发广告、不售卖或交换任何个人数据、不把数据用于模型训练。</div>
+      <div><b>怎么删掉</b>可以在应用内自助清除自己的数据；也可以直接联系作者要求删除账号与全部记录。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 10 联系 / 加好友 ===== -->
+<section class="lp-sec" id="contact">
+  <span class="lp-anno">区块 10 · 联系入口</span>
+  <div class="lp-wrap">
+    <div class="lp-sec-head lp-rv">
+      <span class="lp-eyebrow"><span class="dot"></span>联系与反馈</span>
+      <h2 class="lp-h2">有问题，直接找我。</h2>
+      <p>用得不顺、发现 Bug、想要新功能，都可以说。用的人不多，反馈基本都能看到。</p>
+    </div>
+    <div class="lp-dl">
+      <div class="lp-panel lp-rv">
+        <h3>扫码进群 / 加我</h3>
+        <p class="sub">待确认 M4：二维码图片由你提供，放在本站 /qr/ 目录</p>
+        <div class="lp-qr-row">
+          <div class="lp-qr"><div class="lp-qr-box">用户群二维码<br />（占位）</div>用户交流群</div>
+          <div class="lp-qr"><div class="lp-qr-box">个人微信<br />（占位）</div>个人微信</div>
+        </div>
+        <p class="lp-hint" style="margin-top:14px">
+          二维码点击可全屏放大、长按识别。注意：实现时必须走 Portal，
+          否则会被父级 transform 困住而无法真正全屏。
+        </p>
+      </div>
+      <div class="lp-panel lp-rv">
+        <h3>留一句想说的话</h3>
+        <p class="sub">不需要注册，留下联系方式我会回你</p>
+        <div style="display:grid;gap:10px">
+          <div class="lp-hash" style="align-items:flex-start;padding:12px 14px">
+            <code style="white-space:normal;color:var(--lp-text-3)">想说的话……</code>
+          </div>
+          <div class="lp-hash" style="align-items:flex-start;padding:12px 14px">
+            <code style="white-space:normal;color:var(--lp-text-3)">你的微信 / QQ / 邮箱（选填）</code>
+          </div>
+          <a class="lp-btn lp-btn-primary" href="#" style="width:100%">发送</a>
+        </div>
+        <p class="lp-hint" style="margin-top:12px">
+          这个表单需要一个匿名接口。现有 /api/feedback 要求登录态，落地页拿不到 token，
+          所以要么新增 /api/contact（限流 + 蜜罐），要么改成跳转应用内反馈页 —— 见「待确认 D3」。
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 11 结尾 CTA ===== -->
+<section class="lp-end">
+  <span class="lp-anno">区块 11 · 结尾 CTA</span>
+  <div class="lp-wrap lp-end-in">
+    <h2>现在就开始，把这一学期管明白。</h2>
+    <p>不用注册，打开就能用。三分钟导入课表，剩下的交给它。</p>
+    <div class="lp-cta-row">
+      <a class="lp-btn lp-btn-primary" href="#">立即开始使用</a>
+      <a class="lp-btn lp-btn-ghost" href="#download">下载 Android 版</a>
+    </div>
+  </div>
+</section>
+
+<footer class="lp-foot">
+  <div class="lp-wrap lp-foot-in">
+    <span>交大小助手 · 学生自研的非官方工具 · 概念稿 2026-10-05</span>
+    <span><a href="#features">功能</a> · <a href="#download">下载</a> · <a href="#faq">常见问题</a> · <a href="#contact">联系</a></span>
+  </div>
+</footer>
+
+<script>
+// ⚠️ 上线前必须外置为同源 .js —— 应用 CSP 为 script-src 'self'，内联脚本会被拦截。
+(function () {
+  // 主题切换（正式版应跟随系统 + 首屏防闪，与产品现有策略保持一致）
+  var root = document.documentElement;
+  var btn = document.getElementById('themeBtn');
+  btn.addEventListener('click', function () {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  });
+
+  // 滚动后导航加边框
+  var nav = document.getElementById('nav');
+  var onScroll = function () { nav.classList.toggle('is-scrolled', window.scrollY > 8); };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // 滚动显隐（正式版用 IntersectionObserver 即可，无需引入动画库）
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px' });
+    document.querySelectorAll('.lp-rv').forEach(function (el) { io.observe(el); });
+  } else {
+    document.querySelectorAll('.lp-rv').forEach(function (el) { el.classList.add('in'); });
+  }
+
+  // 复制校验值
+  var copyBtn = document.getElementById('copyBtn');
+  copyBtn.addEventListener('click', function () {
+    var text = document.getElementById('sha').textContent.trim();
+    var done = function () {
+      copyBtn.textContent = '已复制';
+      setTimeout(function () { copyBtn.textContent = '复制'; }, 1600);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, done);
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta); done();
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+# bjtu-helper systemd 服务单元（云服务器直跑 Node 方案）
+#
+# 安装步骤（以 Ubuntu 为例）：
+#   1. 构建并上传代码到 /opt/bjtu-helper（见 README「部署」章节）
+#   2. 创建运行用户（可选）：
+#        sudo useradd -r -s /usr/sbin/nologin bjtu
+#        sudo chown -R bjtu:bjtu /opt/bjtu-helper
+#   3. 安装本单元：
+#        sudo cp deploy/bjtu-helper.service /etc/systemd/system/
+#        sudo systemctl daemon-reload
+#        sudo systemctl enable --now bjtu-helper
+#   4. 把密钥写进 /etc/bjtu-helper.env 并收紧权限：
+#        sudo install -m 600 -o root -g root /dev/null /etc/bjtu-helper.env
+#        sudo vi /etc/bjtu-helper.env      # 一行一个 KEY=VALUE，不要写 export、不要加引号以外的 shell 语法
+#        sudo chmod 600 /etc/bjtu-helper.env
+#        sudo chown root:root /etc/bjtu-helper.env
+#      本单元用 EnvironmentFile= 读取它，所以密钥**不要**写在本文件里。
+#      本文件里的 Environment= 只保留 NODE_ENV / PORT 这类非敏感项（见下方注释）。
+#   5. 查看日志：journalctl -u bjtu-helper -f
+#
+# 为什么密钥必须走 /etc/bjtu-helper.env 而不是这里的 Environment=：
+#   unit 文件通常 644，同机任何用户都能读；而且 Environment= 的值会出现在
+#   `systemctl show bjtu-helper` 的输出里（以及 journal 的部分日志行中）。
+#   EnvironmentFile= 前面带 "-" 表示文件不存在时不报错，方便先跑起来再补密钥。
+
+[Unit]
+Description=bjtu-helper (课表与 DDL 助手)
+After=network.target
+
+[Service]
+Type=simple
+User=bjtu
+Group=bjtu
+WorkingDirectory=/opt/bjtu-helper
+Environment=NODE_ENV=production
+Environment=PORT=3001
+# 密钥一律写进这个 600 权限的文件，不要写在本单元里（理由见文件头第 4 步）
+EnvironmentFile=-/etc/bjtu-helper.env
+# 若数据目录想放别处（如独立数据盘）：
+# Environment=DATA_DIR=/var/lib/bjtu-helper
+# ⚠️ 改了 DATA_DIR 就必须同步把下面的 ReadWritePaths= 也改成同一个目录，
+#    否则 ProtectSystem=strict 会让它只读，SQLite 一开库就 EROFS。
+# 拍照识别课表（可选）：视觉大模型密钥，未配置时该功能返回 503
+# 默认走智谱 GLM-4V-Flash（免费），到 https://open.bigmodel.cn 注册后在「API Keys」领取。
+# 这几项都是密钥/端点，请写进 /etc/bjtu-helper.env（不要用 Environment=）：
+#   VISION_API_KEY=你的密钥
+# 换其他 OpenAI 兼容供应商（如阿里百炼 qwen-vl-plus）时，同样写进该文件：
+#   VISION_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+#   VISION_MODEL=qwen-vl-plus
+ExecStart=/usr/bin/node server/dist/index.cjs
+
+# ---- 加固 ----
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# 评审 D9（2026-10-23）追加（锦上添花，均不影响现有功能）：
+#   进程列表不可见——本服务无子进程管理需求，别人看不到它 fork 了什么；
+#   无设备访问需求（SQLite 与上传都在普通 FS）；禁止新 namespace（防容器逃逸类玩法）；
+#   清空 capabilities（Node 监听 3001 > 1024，不需要任何特权位）；
+#   系统调用白名单收敛到常规服务面（@system-service 已覆盖 Node 运行所需；
+#   若日后引入 native 模块启动失败，journalctl 里会看到 seccomp 拦截记录，
+#   先去掉这行排查，确认后再逐步收紧）。
+ProtectProc=invisible
+PrivateDevices=true
+RestrictNamespaces=true
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# 唯一需要可写的数据目录（SQLite + 用户上传图片）
+# ProtectSystem=strict 会把整个文件系统挂成只读，不在这里放行的目录写不进去
+ReadWritePaths=/opt/bjtu-helper/server/data
+
+# 2026-10-27 加固：进程创建的所有文件默认 0600、目录默认 0700。
+#
+# 此前线上 server/data/bjtu-helper.db 是 644（连同 7 个历史快照、uploads 目录 755），
+# 也就是**同机任何用户都能把整个库拷走** —— 里面有真实学生的学号、课表、
+# 加密后的平台密码密文，以及所有明文散列。多租户/多运维/被挂马的机器上，
+# 这是最容易被忽略的一条横向读取路径。
+#
+# 三层收口：① db.ts 启动时 chmod 目录 0700 + 库文件 0600（补历史文件的洞）；
+#          ② 本行 UMask 保证**今后**新写的文件天然就是 0600（含 -wal/-shm、
+#             上传图片、备份 gzip），不依赖代码里每一处都记得 chmod；
+#          ③ 部署脚本的 chmod 兜底（见 docs 安全报告的操作清单）。
+# 三者互不依赖：任一层漏了，另外两层仍然有效。
+UMask=0077
+# 视觉模型/课件下载并发高时不要拖垮整机
+MemoryMax=1G
+
+# Restart=always 改成 on-failure：配置错误（如端口被占、环境变量写错）时
+# 进程会立刻退出，always 会以 RestartSec=3 无限重启，一天刷出几万行同样的日志、
+# 把 journal 的磁盘配额吃满，真正的错误信息反而被埋掉。
+# 改成 on-failure 是为了不在配置错误时无限重启刷日志；崩溃仍会自动拉起
+# （非 0 退出码与信号终止都属于 failure），systemd 的启动限流
+# （默认 5 次 / 10 秒）也会在反复失败后停下来，不会一直打转。
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

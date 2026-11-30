@@ -1,0 +1,42 @@
+{
+  "name": "bjtu-helper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "交大小助手：课表 / DDL / 考试与成绩。根包只负责编排两个 workspace，本身不含业务代码。",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,web -c cyan,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "npm run dev -w server",
+    "dev:web": "npm run dev -w web",
+    "build": "npm run build -w server && npm run build -w web",
+    "start": "npm run start -w server",
+    "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit && tsc -p tsconfig.scripts.json --noEmit",
+    "verify": "node scripts/verify.mjs",
+    "backup": "node scripts/backup-db.mjs",
+    "check:encoding": "node scripts/check-encoding.mjs",
+    "test:units": "tsx scripts/tests/test-units.mts",
+    "test:auto-refresh-report": "node node_modules/typescript/bin/tsc -p server/tsconfig.json --outDir .tmp/ar-report-src --noEmit false && node scripts/tests/test-auto-refresh-report.mjs",
+    "test:guest": "node scripts/tests/test-guest-mode.mjs",
+    "test:couple": "node scripts/tests/test-couple-plans.mjs",
+    "test:courseware": "tsx scripts/tests/test-courseware-parser.mts",
+    "test:exam-card-render": "tsx --tsconfig web/tsconfig.json scripts/tests/test-exam-card-render.mts",
+    "test:notify": "tsx scripts/tests/test-notify-plan.mts",
+    "test:mis": "node scripts/smoke/smoke-mis-api.mjs",
+    "test:mis-prod": "node scripts/smoke/smoke-mis-login-prod.mjs",
+    "test:mis-sso-mock": "tsx scripts/tests/test-mis-sso-mock.mts",
+    "test:cred-stale": "node scripts/tests/test-cred-stale-retry.mjs",
+    "build:migrate": "node scripts/build-migrate.mjs",
+    "migrate:forum": "node scripts/ops/migrate-forum-to-feedback.mjs",
+    "git:check": "node scripts/git/check-secrets.mjs",
+    "git:sync-public": "node scripts/git/sync-public.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

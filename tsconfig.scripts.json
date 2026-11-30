@@ -1,0 +1,30 @@
+{
+  "//": "scripts/ 下的 .mts 是运维/回归脚本，跨 server 与 web 两个子项目取源码。它们不在任何工作区的 tsconfig 覆盖范围内，而 tsx 只剥类型不做检查 —— 一旦这里写错类型，只有运行到那一行才会暴露。迁移脚本碰的是生产数据，值得单独静态把关。",
+  "//jsx": "test-exam-card-render.mts 会 import web/src 下的 .tsx 组件，tsc 没有 --jsx 会直接报 'Cannot use JSX unless the --jsx flag is provided'。注意这只解决 tsc 静态检查：tsx（esbuild）运行时只认**字面名为 tsconfig.json** 的文件，而本仓库根目录没有这个文件，所以跑该脚本时必须显式带上 `tsx --tsconfig web/tsconfig.json`（见 package.json 的 test:exam-card-render 与 scripts/verify.mjs），否则会以 ReferenceError: React is not defined 失败。",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "typeRoots": ["./server/node_modules/@types", "./web/node_modules/@types", "./node_modules/@types"],
+    "baseUrl": ".",
+    "paths": {
+      "express": ["./server/node_modules/@types/express/index.d.ts"],
+      "react": ["./web/node_modules/@types/react/index.d.ts"],
+      "react/*": ["./web/node_modules/@types/react/*"],
+      "react-dom/server": ["./web/node_modules/@types/react-dom/server.d.ts"]
+    },
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "allowJs": true
+  },
+  "include": ["scripts/**/*.mts"]
+}

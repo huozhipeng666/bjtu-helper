@@ -1,0 +1,4892 @@
+{
+  "inputs": {
+    "src/lib/credEnvelope.ts": {
+      "bytes": 6463,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/api.ts": {
+      "bytes": 86402,
+      "imports": [
+        {
+          "path": "src/lib/credEnvelope.ts",
+          "kind": "import-statement",
+          "original": "./lib/credEnvelope"
+        },
+        {
+          "path": "<runtime>",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/authConstraints.ts": {
+      "bytes": 680,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/components/AuthForm.tsx": {
+      "bytes": 16175,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/authConstraints.ts",
+          "kind": "import-statement",
+          "original": "../lib/authConstraints"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/pages/AuthView.tsx": {
+      "bytes": 1071,
+      "imports": [
+        {
+          "path": "src/components/AuthForm.tsx",
+          "kind": "import-statement",
+          "original": "../components/AuthForm"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/date.ts": {
+      "bytes": 6631,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/lib/haptics.ts": {
+      "bytes": 443,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/lib/useCountUp.ts": {
+      "bytes": 1287,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/CountUp.tsx": {
+      "bytes": 1054,
+      "imports": [
+        {
+          "path": "src/lib/useCountUp.ts",
+          "kind": "import-statement",
+          "original": "../lib/useCountUp"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/constants.ts": {
+      "bytes": 2178,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/icons.tsx": {
+      "bytes": 12196,
+      "imports": [
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/TaskItem.tsx": {
+      "bytes": 5651,
+      "imports": [
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/examWindow.ts": {
+      "bytes": 5011,
+      "imports": [
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "./date"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/ExamSprintCard.tsx": {
+      "bytes": 7878,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/lib/examWindow.ts",
+          "kind": "import-statement",
+          "original": "../lib/examWindow"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/misSession.ts": {
+      "bytes": 1085,
+      "imports": [
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/HomeStatusBar.tsx": {
+      "bytes": 4730,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/misSession.ts",
+          "kind": "import-statement",
+          "original": "../lib/misSession"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/Skeleton.tsx": {
+      "bytes": 2918,
+      "imports": [
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/pages/HomeView.tsx": {
+      "bytes": 15186,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/lib/haptics.ts",
+          "kind": "import-statement",
+          "original": "../lib/haptics"
+        },
+        {
+          "path": "src/components/CountUp.tsx",
+          "kind": "import-statement",
+          "original": "../components/CountUp"
+        },
+        {
+          "path": "src/components/TaskItem.tsx",
+          "kind": "import-statement",
+          "original": "../components/TaskItem"
+        },
+        {
+          "path": "src/components/ExamSprintCard.tsx",
+          "kind": "import-statement",
+          "original": "../components/ExamSprintCard"
+        },
+        {
+          "path": "src/components/HomeStatusBar.tsx",
+          "kind": "import-statement",
+          "original": "../components/HomeStatusBar"
+        },
+        {
+          "path": "src/components/Skeleton.tsx",
+          "kind": "import-statement",
+          "original": "../components/Skeleton"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/saveFile.ts": {
+      "bytes": 7629,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/lib/calendarBridge.ts": {
+      "bytes": 13993,
+      "imports": [
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "./saveFile"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/icsExport.ts": {
+      "bytes": 16271,
+      "imports": [
+        {
+          "path": "src/lib/calendarBridge.ts",
+          "kind": "import-statement",
+          "original": "./calendarBridge"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/scheduleDisplay.ts": {
+      "bytes": 5885,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/sessionState.ts": {
+      "bytes": 2370,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/TaskList.tsx": {
+      "bytes": 3482,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/components/TaskItem.tsx",
+          "kind": "import-statement",
+          "original": "./TaskItem"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/pages/MonthView.tsx": {
+      "bytes": 8675,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/components/TaskList.tsx",
+          "kind": "import-statement",
+          "original": "../components/TaskList"
+        },
+        {
+          "path": "src/components/Skeleton.tsx",
+          "kind": "import-statement",
+          "original": "../components/Skeleton"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/WeekGrid.tsx": {
+      "bytes": 20409,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/CreditSummaryCard.tsx": {
+      "bytes": 7988,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/back.ts": {
+      "bytes": 6122,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/Modal.tsx": {
+      "bytes": 5913,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react-dom",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/lib/back.ts",
+          "kind": "import-statement",
+          "original": "../lib/back"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/ConflictBanner.tsx": {
+      "bytes": 1566,
+      "imports": [
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/weeks.ts": {
+      "bytes": 2068,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/lib/conflicts.ts": {
+      "bytes": 6319,
+      "imports": [
+        {
+          "path": "src/lib/weeks.ts",
+          "kind": "import-statement",
+          "original": "./weeks"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/CourseMisImport.tsx": {
+      "bytes": 22906,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "src/components/ConflictBanner.tsx",
+          "kind": "import-statement",
+          "original": "./ConflictBanner"
+        },
+        {
+          "path": "src/lib/conflicts.ts",
+          "kind": "import-statement",
+          "original": "../lib/conflicts"
+        },
+        {
+          "path": "src/lib/weeks.ts",
+          "kind": "import-statement",
+          "original": "../lib/weeks"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/SwipeRow.tsx": {
+      "bytes": 4645,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/Switch.tsx": {
+      "bytes": 1159,
+      "imports": [
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/ScheduleDisplaySheet.tsx": {
+      "bytes": 8285,
+      "imports": [
+        {
+          "path": "src/lib/scheduleDisplay.ts",
+          "kind": "import-statement",
+          "original": "../lib/scheduleDisplay"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "src/components/Switch.tsx",
+          "kind": "import-statement",
+          "original": "./Switch"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/shareImage.ts": {
+      "bytes": 14267,
+      "imports": [
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "./date"
+        },
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "./saveFile"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/ShareImagePreview.tsx": {
+      "bytes": 4329,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react-dom",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/lib/back.ts",
+          "kind": "import-statement",
+          "original": "../lib/back"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/ShareScheduleSheet.tsx": {
+      "bytes": 9401,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/shareImage.ts",
+          "kind": "import-statement",
+          "original": "../lib/shareImage"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "src/components/ShareImagePreview.tsx",
+          "kind": "import-statement",
+          "original": "./ShareImagePreview"
+        },
+        {
+          "path": "src/components/Switch.tsx",
+          "kind": "import-statement",
+          "original": "./Switch"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/pages/ScheduleView.tsx": {
+      "bytes": 30491,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/icsExport.ts",
+          "kind": "import-statement",
+          "original": "../lib/icsExport"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/lib/scheduleDisplay.ts",
+          "kind": "import-statement",
+          "original": "../lib/scheduleDisplay"
+        },
+        {
+          "path": "src/lib/sessionState.ts",
+          "kind": "import-statement",
+          "original": "../lib/sessionState"
+        },
+        {
+          "path": "src/pages/MonthView.tsx",
+          "kind": "import-statement",
+          "original": "./MonthView"
+        },
+        {
+          "path": "src/components/WeekGrid.tsx",
+          "kind": "import-statement",
+          "original": "../components/WeekGrid"
+        },
+        {
+          "path": "src/components/CreditSummaryCard.tsx",
+          "kind": "import-statement",
+          "original": "../components/CreditSummaryCard"
+        },
+        {
+          "path": "src/components/CourseMisImport.tsx",
+          "kind": "import-statement",
+          "original": "../components/CourseMisImport"
+        },
+        {
+          "path": "src/components/SwipeRow.tsx",
+          "kind": "import-statement",
+          "original": "../components/SwipeRow"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "../components/Modal"
+        },
+        {
+          "path": "src/components/ScheduleDisplaySheet.tsx",
+          "kind": "import-statement",
+          "original": "../components/ScheduleDisplaySheet"
+        },
+        {
+          "path": "src/components/ShareScheduleSheet.tsx",
+          "kind": "import-statement",
+          "original": "../components/ShareScheduleSheet"
+        },
+        {
+          "path": "src/components/Skeleton.tsx",
+          "kind": "import-statement",
+          "original": "../components/Skeleton"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/TaskDetailModal.tsx": {
+      "bytes": 4720,
+      "imports": [
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/ExamMisImport.tsx": {
+      "bytes": 8602,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/pages/DDLView.tsx": {
+      "bytes": 18210,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/lib/sessionState.ts",
+          "kind": "import-statement",
+          "original": "../lib/sessionState"
+        },
+        {
+          "path": "src/lib/haptics.ts",
+          "kind": "import-statement",
+          "original": "../lib/haptics"
+        },
+        {
+          "path": "src/lib/calendarBridge.ts",
+          "kind": "import-statement",
+          "original": "../lib/calendarBridge"
+        },
+        {
+          "path": "src/components/TaskList.tsx",
+          "kind": "import-statement",
+          "original": "../components/TaskList"
+        },
+        {
+          "path": "src/components/Skeleton.tsx",
+          "kind": "import-statement",
+          "original": "../components/Skeleton"
+        },
+        {
+          "path": "src/components/TaskDetailModal.tsx",
+          "kind": "import-statement",
+          "original": "../components/TaskDetailModal"
+        },
+        {
+          "path": "src/components/ExamMisImport.tsx",
+          "kind": "import-statement",
+          "original": "../components/ExamMisImport"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/avatar.ts": {
+      "bytes": 3174,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/lib/theme.ts": {
+      "bytes": 3833,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/lib/systemBrowser.ts": {
+      "bytes": 3547,
+      "imports": [
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "./saveFile"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/appUpdate.ts": {
+      "bytes": 11335,
+      "imports": [
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "./saveFile"
+        },
+        {
+          "path": "src/lib/systemBrowser.ts",
+          "kind": "import-statement",
+          "original": "./systemBrowser"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/FeedbackForm.tsx": {
+      "bytes": 7469,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/avatar.ts",
+          "kind": "import-statement",
+          "original": "../lib/avatar"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/FeedbackInbox.tsx": {
+      "bytes": 2651,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/FeedbackDetail.tsx": {
+      "bytes": 3868,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/MessageCenter.tsx": {
+      "bytes": 4880,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/pages/ProfileView.tsx": {
+      "bytes": 30177,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/avatar.ts",
+          "kind": "import-statement",
+          "original": "../lib/avatar"
+        },
+        {
+          "path": "src/lib/theme.ts",
+          "kind": "import-statement",
+          "original": "../lib/theme"
+        },
+        {
+          "path": "src/lib/back.ts",
+          "kind": "import-statement",
+          "original": "../lib/back"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "src/lib/calendarBridge.ts",
+          "kind": "import-statement",
+          "original": "../lib/calendarBridge"
+        },
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "../lib/saveFile"
+        },
+        {
+          "path": "src/lib/systemBrowser.ts",
+          "kind": "import-statement",
+          "original": "../lib/systemBrowser"
+        },
+        {
+          "path": "src/lib/appUpdate.ts",
+          "kind": "import-statement",
+          "original": "../lib/appUpdate"
+        },
+        {
+          "path": "src/components/FeedbackForm.tsx",
+          "kind": "import-statement",
+          "original": "../components/FeedbackForm"
+        },
+        {
+          "path": "src/components/FeedbackInbox.tsx",
+          "kind": "import-statement",
+          "original": "../components/FeedbackInbox"
+        },
+        {
+          "path": "src/components/FeedbackDetail.tsx",
+          "kind": "import-statement",
+          "original": "../components/FeedbackDetail"
+        },
+        {
+          "path": "src/components/MessageCenter.tsx",
+          "kind": "import-statement",
+          "original": "../components/MessageCenter"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/CourseForm.tsx": {
+      "bytes": 14553,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "src/components/ConflictBanner.tsx",
+          "kind": "import-statement",
+          "original": "./ConflictBanner"
+        },
+        {
+          "path": "src/lib/conflicts.ts",
+          "kind": "import-statement",
+          "original": "../lib/conflicts"
+        },
+        {
+          "path": "src/lib/weeks.ts",
+          "kind": "import-statement",
+          "original": "../lib/weeks"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/TaskForm.tsx": {
+      "bytes": 9485,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/lib/calendarBridge.ts",
+          "kind": "import-statement",
+          "original": "../lib/calendarBridge"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/OnboardingGuide.tsx": {
+      "bytes": 2528,
+      "imports": [
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/CoursePhotoImport.tsx": {
+      "bytes": 7550,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/avatar.ts",
+          "kind": "import-statement",
+          "original": "../lib/avatar"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/RecogFab.tsx": {
+      "bytes": 1993,
+      "imports": [
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/LoginSheet.tsx": {
+      "bytes": 1121,
+      "imports": [
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "src/components/AuthForm.tsx",
+          "kind": "import-statement",
+          "original": "./AuthForm"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/ErrorBoundary.tsx": {
+      "bytes": 3220,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "<runtime>",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/recognizer.ts": {
+      "bytes": 5755,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/NavBar.tsx": {
+      "bytes": 10210,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/lib/haptics.ts",
+          "kind": "import-statement",
+          "original": "../lib/haptics"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/pwa.ts": {
+      "bytes": 6347,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/authRecovery.ts": {
+      "bytes": 5072,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/lib/appRegistry.ts": {
+      "bytes": 5962,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/lib/widgetBridge.ts": {
+      "bytes": 6373,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/lib/useAbortController.ts": {
+      "bytes": 2285,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/AdminFeedback.tsx": {
+      "bytes": 13605,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/pages/AdminView.tsx": {
+      "bytes": 25014,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/lib/useAbortController.ts",
+          "kind": "import-statement",
+          "original": "../lib/useAbortController"
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "../components/Modal"
+        },
+        {
+          "path": "src/components/AdminFeedback.tsx",
+          "kind": "import-statement",
+          "original": "../components/AdminFeedback"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/lib/weeks.ts",
+          "kind": "import-statement",
+          "original": "../lib/weeks"
+        },
+        {
+          "path": "src/lib/authConstraints.ts",
+          "kind": "import-statement",
+          "original": "../lib/authConstraints"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/pages/SettingsView.tsx": {
+      "bytes": 17582,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/pages/ShareView.tsx": {
+      "bytes": 39442,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/back.ts",
+          "kind": "import-statement",
+          "original": "../lib/back"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/lib/useAbortController.ts",
+          "kind": "import-statement",
+          "original": "../lib/useAbortController"
+        },
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "../lib/saveFile"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./../components/Modal"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/useNowMinute.ts": {
+      "bytes": 1397,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/pages/CoupleView.tsx": {
+      "bytes": 52459,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/lib/back.ts",
+          "kind": "import-statement",
+          "original": "../lib/back"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/lib/useNowMinute.ts",
+          "kind": "import-statement",
+          "original": "../lib/useNowMinute"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "../components/Modal"
+        },
+        {
+          "path": "src/components/Switch.tsx",
+          "kind": "import-statement",
+          "original": "../components/Switch"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/AppTileIcon.tsx": {
+      "bytes": 7896,
+      "imports": [
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/AppTile.tsx": {
+      "bytes": 2094,
+      "imports": [
+        {
+          "path": "src/components/AppTileIcon.tsx",
+          "kind": "import-statement",
+          "original": "./AppTileIcon"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/AppState.tsx": {
+      "bytes": 2840,
+      "imports": [
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/pages/AppsView.tsx": {
+      "bytes": 3688,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/lib/appRegistry.ts",
+          "kind": "import-statement",
+          "original": "../lib/appRegistry"
+        },
+        {
+          "path": "src/components/AppTile.tsx",
+          "kind": "import-statement",
+          "original": "../components/AppTile"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "../components/apps/AppState"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/changeDigest.ts": {
+      "bytes": 1232,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/components/ChangeDigestCard.tsx": {
+      "bytes": 2252,
+      "imports": [
+        {
+          "path": "src/lib/changeDigest.ts",
+          "kind": "import-statement",
+          "original": "../lib/changeDigest"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/AppShell.tsx": {
+      "bytes": 1013,
+      "imports": [
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/MisLoginForm.tsx": {
+      "bytes": 7470,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/SyncApp.tsx": {
+      "bytes": 9274,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/lib/misSession.ts",
+          "kind": "import-statement",
+          "original": "../../lib/misSession"
+        },
+        {
+          "path": "src/components/ChangeDigestCard.tsx",
+          "kind": "import-statement",
+          "original": "../ChangeDigestCard"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "src/components/apps/MisLoginForm.tsx",
+          "kind": "import-statement",
+          "original": "./MisLoginForm"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/markdownExport.ts": {
+      "bytes": 6609,
+      "imports": [
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "./saveFile"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/HomeworkSubmitPanel.tsx": {
+      "bytes": 8711,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/HomeworkApp.tsx": {
+      "bytes": 24592,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/lib/misSession.ts",
+          "kind": "import-statement",
+          "original": "../../lib/misSession"
+        },
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "../../lib/saveFile"
+        },
+        {
+          "path": "src/lib/useAbortController.ts",
+          "kind": "import-statement",
+          "original": "../../lib/useAbortController"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "src/lib/markdownExport.ts",
+          "kind": "import-statement",
+          "original": "../../lib/markdownExport"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "src/components/apps/HomeworkSubmitPanel.tsx",
+          "kind": "import-statement",
+          "original": "./HomeworkSubmitPanel"
+        },
+        {
+          "path": "src/components/apps/MisLoginForm.tsx",
+          "kind": "import-statement",
+          "original": "./MisLoginForm"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/GradesApp.tsx": {
+      "bytes": 21074,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/lib/useAbortController.ts",
+          "kind": "import-statement",
+          "original": "../../lib/useAbortController"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/CoursewareApp.tsx": {
+      "bytes": 19458,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/lib/misSession.ts",
+          "kind": "import-statement",
+          "original": "../../lib/misSession"
+        },
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "../../lib/saveFile"
+        },
+        {
+          "path": "src/lib/systemBrowser.ts",
+          "kind": "import-statement",
+          "original": "../../lib/systemBrowser"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "src/components/apps/MisLoginForm.tsx",
+          "kind": "import-statement",
+          "original": "./MisLoginForm"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/CalendarApp.tsx": {
+      "bytes": 11718,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "../../lib/saveFile"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/ReportCardApp.tsx": {
+      "bytes": 10587,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/lib/misSession.ts",
+          "kind": "import-statement",
+          "original": "../../lib/misSession"
+        },
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "../../lib/saveFile"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "src/components/apps/MisLoginForm.tsx",
+          "kind": "import-statement",
+          "original": "./MisLoginForm"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/qrcode.ts": {
+      "bytes": 15413,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/components/QrCanvas.tsx": {
+      "bytes": 3458,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/lib/qrcode.ts",
+          "kind": "import-statement",
+          "original": "../lib/qrcode"
+        },
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "../lib/saveFile"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/CampusCardApp.tsx": {
+      "bytes": 1431,
+      "imports": [
+        {
+          "path": "src/components/QrCanvas.tsx",
+          "kind": "import-statement",
+          "original": "../QrCanvas"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/CampusNetApp.tsx": {
+      "bytes": 1134,
+      "imports": [
+        {
+          "path": "src/components/QrCanvas.tsx",
+          "kind": "import-statement",
+          "original": "../QrCanvas"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/MailboxApp.tsx": {
+      "bytes": 21268,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/lib/misSession.ts",
+          "kind": "import-statement",
+          "original": "../../lib/misSession"
+        },
+        {
+          "path": "src/lib/saveFile.ts",
+          "kind": "import-statement",
+          "original": "../../lib/saveFile"
+        },
+        {
+          "path": "src/lib/appRegistry.ts",
+          "kind": "import-statement",
+          "original": "../../lib/appRegistry"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "src/components/apps/MisLoginForm.tsx",
+          "kind": "import-statement",
+          "original": "./MisLoginForm"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/clipboard.ts": {
+      "bytes": 1921,
+      "imports": [],
+      "format": "esm"
+    },
+    "src/components/apps/QrToolApp.tsx": {
+      "bytes": 3664,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/components/QrCanvas.tsx",
+          "kind": "import-statement",
+          "original": "../QrCanvas"
+        },
+        {
+          "path": "src/lib/clipboard.ts",
+          "kind": "import-statement",
+          "original": "../../lib/clipboard"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/ClassroomApp.tsx": {
+      "bytes": 12366,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/lib/useAbortController.ts",
+          "kind": "import-statement",
+          "original": "../../lib/useAbortController"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/OccupancyApp.tsx": {
+      "bytes": 14508,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "src/components/apps/MisLoginForm.tsx",
+          "kind": "import-statement",
+          "original": "./MisLoginForm"
+        },
+        {
+          "path": "./types",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "src/lib/misSession.ts",
+          "kind": "import-statement",
+          "original": "../../lib/misSession"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/ExamsApp.tsx": {
+      "bytes": 10096,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/lib/useAbortController.ts",
+          "kind": "import-statement",
+          "original": "../../lib/useAbortController"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "src/lib/examWindow.ts",
+          "kind": "import-statement",
+          "original": "../../lib/examWindow"
+        },
+        {
+          "path": "src/lib/icsExport.ts",
+          "kind": "import-statement",
+          "original": "../../lib/icsExport"
+        },
+        {
+          "path": "src/lib/markdownExport.ts",
+          "kind": "import-statement",
+          "original": "../../lib/markdownExport"
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/lib/deviceRelay.ts": {
+      "bytes": 8005,
+      "imports": [
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/PlatformAccountGate.tsx": {
+      "bytes": 6861,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/lib/deviceRelay.ts",
+          "kind": "import-statement",
+          "original": "../../lib/deviceRelay"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/CitelApp.tsx": {
+      "bytes": 8190,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "src/components/apps/PlatformAccountGate.tsx",
+          "kind": "import-statement",
+          "original": "./PlatformAccountGate"
+        },
+        {
+          "path": "./types",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../../lib/date"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/PhyVlabApp.tsx": {
+      "bytes": 7892,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "src/components/apps/PlatformAccountGate.tsx",
+          "kind": "import-statement",
+          "original": "./PlatformAccountGate"
+        },
+        {
+          "path": "./types",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/LabAddToSchedule.tsx": {
+      "bytes": 10996,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/PhysicsLabApp.tsx": {
+      "bytes": 6427,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "src/components/apps/PlatformAccountGate.tsx",
+          "kind": "import-statement",
+          "original": "./PlatformAccountGate"
+        },
+        {
+          "path": "./types",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "src/components/apps/LabAddToSchedule.tsx",
+          "kind": "import-statement",
+          "original": "./LabAddToSchedule"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/apps/PhyDemoApp.tsx": {
+      "bytes": 6339,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/components/apps/AppShell.tsx",
+          "kind": "import-statement",
+          "original": "./AppShell"
+        },
+        {
+          "path": "src/components/apps/AppState.tsx",
+          "kind": "import-statement",
+          "original": "./AppState"
+        },
+        {
+          "path": "src/components/apps/PlatformAccountGate.tsx",
+          "kind": "import-statement",
+          "original": "./PlatformAccountGate"
+        },
+        {
+          "path": "./types",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../../api"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "../../icons"
+        },
+        {
+          "path": "src/components/apps/LabAddToSchedule.tsx",
+          "kind": "import-statement",
+          "original": "./LabAddToSchedule"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/AppEntryHost.tsx": {
+      "bytes": 2563,
+      "imports": [
+        {
+          "path": "src/components/apps/SyncApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/SyncApp"
+        },
+        {
+          "path": "src/components/apps/HomeworkApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/HomeworkApp"
+        },
+        {
+          "path": "src/components/apps/GradesApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/GradesApp"
+        },
+        {
+          "path": "src/components/apps/CoursewareApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/CoursewareApp"
+        },
+        {
+          "path": "src/components/apps/CalendarApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/CalendarApp"
+        },
+        {
+          "path": "src/components/apps/ReportCardApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/ReportCardApp"
+        },
+        {
+          "path": "src/components/apps/CampusCardApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/CampusCardApp"
+        },
+        {
+          "path": "src/components/apps/CampusNetApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/CampusNetApp"
+        },
+        {
+          "path": "src/components/apps/MailboxApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/MailboxApp"
+        },
+        {
+          "path": "src/components/apps/QrToolApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/QrToolApp"
+        },
+        {
+          "path": "src/components/apps/ClassroomApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/ClassroomApp"
+        },
+        {
+          "path": "src/components/apps/OccupancyApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/OccupancyApp"
+        },
+        {
+          "path": "src/components/apps/ExamsApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/ExamsApp"
+        },
+        {
+          "path": "src/components/apps/CitelApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/CitelApp"
+        },
+        {
+          "path": "src/components/apps/PhyVlabApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/PhyVlabApp"
+        },
+        {
+          "path": "src/components/apps/PhysicsLabApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/PhysicsLabApp"
+        },
+        {
+          "path": "src/components/apps/PhyDemoApp.tsx",
+          "kind": "import-statement",
+          "original": "./apps/PhyDemoApp"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/components/PhotoReviewModal.tsx": {
+      "bytes": 9454,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "../api"
+        },
+        {
+          "path": "src/constants.ts",
+          "kind": "import-statement",
+          "original": "../constants"
+        },
+        {
+          "path": "src/lib/date.ts",
+          "kind": "import-statement",
+          "original": "../lib/date"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/App.tsx": {
+      "bytes": 51909,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "./api"
+        },
+        {
+          "path": "src/pages/AuthView.tsx",
+          "kind": "import-statement",
+          "original": "./pages/AuthView"
+        },
+        {
+          "path": "src/pages/HomeView.tsx",
+          "kind": "import-statement",
+          "original": "./pages/HomeView"
+        },
+        {
+          "path": "src/pages/ScheduleView.tsx",
+          "kind": "import-statement",
+          "original": "./pages/ScheduleView"
+        },
+        {
+          "path": "src/pages/DDLView.tsx",
+          "kind": "import-statement",
+          "original": "./pages/DDLView"
+        },
+        {
+          "path": "src/pages/ProfileView.tsx",
+          "kind": "import-statement",
+          "original": "./pages/ProfileView"
+        },
+        {
+          "path": "src/components/CourseForm.tsx",
+          "kind": "import-statement",
+          "original": "./components/CourseForm"
+        },
+        {
+          "path": "src/components/TaskForm.tsx",
+          "kind": "import-statement",
+          "original": "./components/TaskForm"
+        },
+        {
+          "path": "src/components/OnboardingGuide.tsx",
+          "kind": "import-statement",
+          "original": "./components/OnboardingGuide"
+        },
+        {
+          "path": "src/components/CoursePhotoImport.tsx",
+          "kind": "import-statement",
+          "original": "./components/CoursePhotoImport"
+        },
+        {
+          "path": "src/components/RecogFab.tsx",
+          "kind": "import-statement",
+          "original": "./components/RecogFab"
+        },
+        {
+          "path": "src/components/LoginSheet.tsx",
+          "kind": "import-statement",
+          "original": "./components/LoginSheet"
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./components/Modal"
+        },
+        {
+          "path": "src/components/ErrorBoundary.tsx",
+          "kind": "import-statement",
+          "original": "./components/ErrorBoundary"
+        },
+        {
+          "path": "src/lib/recognizer.ts",
+          "kind": "import-statement",
+          "original": "./lib/recognizer"
+        },
+        {
+          "path": "src/components/NavBar.tsx",
+          "kind": "import-statement",
+          "original": "./components/NavBar"
+        },
+        {
+          "path": "src/lib/back.ts",
+          "kind": "import-statement",
+          "original": "./lib/back"
+        },
+        {
+          "path": "src/lib/theme.ts",
+          "kind": "import-statement",
+          "original": "./lib/theme"
+        },
+        {
+          "path": "src/lib/avatar.ts",
+          "kind": "import-statement",
+          "original": "./lib/avatar"
+        },
+        {
+          "path": "src/icons.tsx",
+          "kind": "import-statement",
+          "original": "./icons"
+        },
+        {
+          "path": "src/lib/pwa.ts",
+          "kind": "import-statement",
+          "original": "./lib/pwa"
+        },
+        {
+          "path": "src/lib/authRecovery.ts",
+          "kind": "import-statement",
+          "original": "./lib/authRecovery"
+        },
+        {
+          "path": "src/lib/appRegistry.ts",
+          "kind": "import-statement",
+          "original": "./lib/appRegistry"
+        },
+        {
+          "path": "src/lib/widgetBridge.ts",
+          "kind": "import-statement",
+          "original": "./lib/widgetBridge"
+        },
+        {
+          "path": "src/pages/AdminView.tsx",
+          "kind": "dynamic-import",
+          "original": "./pages/AdminView"
+        },
+        {
+          "path": "src/pages/SettingsView.tsx",
+          "kind": "dynamic-import",
+          "original": "./pages/SettingsView"
+        },
+        {
+          "path": "src/pages/ShareView.tsx",
+          "kind": "dynamic-import",
+          "original": "./pages/ShareView"
+        },
+        {
+          "path": "src/pages/CoupleView.tsx",
+          "kind": "dynamic-import",
+          "original": "./pages/CoupleView"
+        },
+        {
+          "path": "src/pages/AppsView.tsx",
+          "kind": "dynamic-import",
+          "original": "./pages/AppsView"
+        },
+        {
+          "path": "src/components/AppEntryHost.tsx",
+          "kind": "dynamic-import",
+          "original": "./components/AppEntryHost"
+        },
+        {
+          "path": "src/components/PhotoReviewModal.tsx",
+          "kind": "dynamic-import",
+          "original": "./components/PhotoReviewModal"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/styles.css": {
+      "bytes": 217059,
+      "imports": []
+    },
+    "src/components/AppUpdateGate.tsx": {
+      "bytes": 7393,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/components/Modal.tsx",
+          "kind": "import-statement",
+          "original": "./Modal"
+        },
+        {
+          "path": "src/lib/appUpdate.ts",
+          "kind": "import-statement",
+          "original": "../lib/appUpdate"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "src/main.tsx": {
+      "bytes": 1721,
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react-dom/client",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "src/App.tsx",
+          "kind": "import-statement",
+          "original": "./App"
+        },
+        {
+          "path": "src/styles.css",
+          "kind": "import-statement",
+          "original": "./styles.css"
+        },
+        {
+          "path": "src/lib/pwa.ts",
+          "kind": "import-statement",
+          "original": "./lib/pwa"
+        },
+        {
+          "path": "src/components/ErrorBoundary.tsx",
+          "kind": "import-statement",
+          "original": "./components/ErrorBoundary"
+        },
+        {
+          "path": "src/components/AppUpdateGate.tsx",
+          "kind": "import-statement",
+          "original": "./components/AppUpdateGate"
+        },
+        {
+          "path": "src/api.ts",
+          "kind": "import-statement",
+          "original": "./api"
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    }
+  },
+  "outputs": {
+    ".tmp-probe/out/main.js": {
+      "imports": [
+        {
+          "path": ".tmp-probe/out/chunk-M2BXBG4R.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-YDQZD655.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-KRT2O4QH.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-DTSMNOC2.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-ES7EPBJ7.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-XCVQWQPL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-MBMCMKYI.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-YG6NOLNL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-2MOKMWLD.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-VZGV2Z2Y.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-O2XFH626.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react-dom/client",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react-dom",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": ".tmp-probe/out/AdminView-YCRO2MBZ.js",
+          "kind": "dynamic-import"
+        },
+        {
+          "path": ".tmp-probe/out/SettingsView-LUM74K3R.js",
+          "kind": "dynamic-import"
+        },
+        {
+          "path": ".tmp-probe/out/ShareView-24UIQKHI.js",
+          "kind": "dynamic-import"
+        },
+        {
+          "path": ".tmp-probe/out/CoupleView-HBCRD4EH.js",
+          "kind": "dynamic-import"
+        },
+        {
+          "path": ".tmp-probe/out/AppsView-YXYJOAQC.js",
+          "kind": "dynamic-import"
+        },
+        {
+          "path": ".tmp-probe/out/AppEntryHost-N4A2YRFO.js",
+          "kind": "dynamic-import"
+        },
+        {
+          "path": ".tmp-probe/out/PhotoReviewModal-YZTFI7ME.js",
+          "kind": "dynamic-import"
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [],
+      "entryPoint": "src/main.tsx",
+      "cssBundle": ".tmp-probe/out/main.css",
+      "inputs": {
+        "src/main.tsx": {
+          "bytesInOutput": 460
+        },
+        "src/App.tsx": {
+          "bytesInOutput": 15589
+        },
+        "src/components/AuthForm.tsx": {
+          "bytesInOutput": 8984
+        },
+        "src/pages/AuthView.tsx": {
+          "bytesInOutput": 455
+        },
+        "src/pages/HomeView.tsx": {
+          "bytesInOutput": 8397
+        },
+        "src/lib/haptics.ts": {
+          "bytesInOutput": 96
+        },
+        "src/lib/useCountUp.ts": {
+          "bytesInOutput": 545
+        },
+        "src/components/CountUp.tsx": {
+          "bytesInOutput": 118
+        },
+        "src/components/TaskItem.tsx": {
+          "bytesInOutput": 2661
+        },
+        "src/components/ExamSprintCard.tsx": {
+          "bytesInOutput": 4381
+        },
+        "src/components/HomeStatusBar.tsx": {
+          "bytesInOutput": 1756
+        },
+        "src/components/Skeleton.tsx": {
+          "bytesInOutput": 1546
+        },
+        "src/pages/ScheduleView.tsx": {
+          "bytesInOutput": 13682
+        },
+        "src/lib/scheduleDisplay.ts": {
+          "bytesInOutput": 1134
+        },
+        "src/lib/sessionState.ts": {
+          "bytesInOutput": 376
+        },
+        "src/pages/MonthView.tsx": {
+          "bytesInOutput": 4677
+        },
+        "src/components/TaskList.tsx": {
+          "bytesInOutput": 1264
+        },
+        "src/components/WeekGrid.tsx": {
+          "bytesInOutput": 5329
+        },
+        "src/components/CreditSummaryCard.tsx": {
+          "bytesInOutput": 3950
+        },
+        "src/components/CourseMisImport.tsx": {
+          "bytesInOutput": 13303
+        },
+        "src/components/ConflictBanner.tsx": {
+          "bytesInOutput": 569
+        },
+        "src/lib/conflicts.ts": {
+          "bytesInOutput": 1654
+        },
+        "src/components/SwipeRow.tsx": {
+          "bytesInOutput": 1446
+        },
+        "src/components/ScheduleDisplaySheet.tsx": {
+          "bytesInOutput": 4652
+        },
+        "src/components/ShareScheduleSheet.tsx": {
+          "bytesInOutput": 4413
+        },
+        "src/lib/shareImage.ts": {
+          "bytesInOutput": 5716
+        },
+        "src/components/ShareImagePreview.tsx": {
+          "bytesInOutput": 1410
+        },
+        "src/pages/DDLView.tsx": {
+          "bytesInOutput": 8511
+        },
+        "src/components/TaskDetailModal.tsx": {
+          "bytesInOutput": 2376
+        },
+        "src/components/ExamMisImport.tsx": {
+          "bytesInOutput": 6184
+        },
+        "src/pages/ProfileView.tsx": {
+          "bytesInOutput": 18316
+        },
+        "src/lib/avatar.ts": {
+          "bytesInOutput": 1326
+        },
+        "src/lib/theme.ts": {
+          "bytesInOutput": 1435
+        },
+        "src/lib/appUpdate.ts": {
+          "bytesInOutput": 3804
+        },
+        "src/components/FeedbackForm.tsx": {
+          "bytesInOutput": 4404
+        },
+        "src/components/FeedbackInbox.tsx": {
+          "bytesInOutput": 1574
+        },
+        "src/components/FeedbackDetail.tsx": {
+          "bytesInOutput": 2566
+        },
+        "src/components/MessageCenter.tsx": {
+          "bytesInOutput": 1944
+        },
+        "src/components/CourseForm.tsx": {
+          "bytesInOutput": 7932
+        },
+        "src/components/TaskForm.tsx": {
+          "bytesInOutput": 5514
+        },
+        "src/components/OnboardingGuide.tsx": {
+          "bytesInOutput": 2470
+        },
+        "src/components/CoursePhotoImport.tsx": {
+          "bytesInOutput": 4364
+        },
+        "src/components/RecogFab.tsx": {
+          "bytesInOutput": 1370
+        },
+        "src/components/LoginSheet.tsx": {
+          "bytesInOutput": 274
+        },
+        "src/components/ErrorBoundary.tsx": {
+          "bytesInOutput": 1514
+        },
+        "src/lib/recognizer.ts": {
+          "bytesInOutput": 1591
+        },
+        "src/components/NavBar.tsx": {
+          "bytesInOutput": 3684
+        },
+        "src/lib/pwa.ts": {
+          "bytesInOutput": 1979
+        },
+        "src/lib/authRecovery.ts": {
+          "bytesInOutput": 1045
+        },
+        "src/lib/widgetBridge.ts": {
+          "bytesInOutput": 878
+        },
+        "src/styles.css": {
+          "bytesInOutput": 0
+        },
+        "src/components/AppUpdateGate.tsx": {
+          "bytesInOutput": 3272
+        }
+      },
+      "bytes": 198337
+    },
+    ".tmp-probe/out/AdminView-YCRO2MBZ.js": {
+      "imports": [
+        {
+          "path": ".tmp-probe/out/chunk-M2BXBG4R.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-OXSYXM6S.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-XCVQWQPL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-MBMCMKYI.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-YG6NOLNL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-2MOKMWLD.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-VZGV2Z2Y.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-O2XFH626.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "default"
+      ],
+      "entryPoint": "src/pages/AdminView.tsx",
+      "inputs": {
+        "src/pages/AdminView.tsx": {
+          "bytesInOutput": 14759
+        },
+        "src/components/AdminFeedback.tsx": {
+          "bytesInOutput": 8149
+        }
+      },
+      "bytes": 23398
+    },
+    ".tmp-probe/out/chunk-M2BXBG4R.js": {
+      "imports": [],
+      "exports": [
+        "a",
+        "b",
+        "c"
+      ],
+      "inputs": {
+        "src/lib/weeks.ts": {
+          "bytesInOutput": 621
+        }
+      },
+      "bytes": 651
+    },
+    ".tmp-probe/out/SettingsView-LUM74K3R.js": {
+      "imports": [
+        {
+          "path": ".tmp-probe/out/chunk-XCVQWQPL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-VZGV2Z2Y.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-O2XFH626.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "default"
+      ],
+      "entryPoint": "src/pages/SettingsView.tsx",
+      "inputs": {
+        "src/pages/SettingsView.tsx": {
+          "bytesInOutput": 10960
+        }
+      },
+      "bytes": 11126
+    },
+    ".tmp-probe/out/ShareView-24UIQKHI.js": {
+      "imports": [
+        {
+          "path": ".tmp-probe/out/chunk-DTSMNOC2.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-OXSYXM6S.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-XCVQWQPL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-MBMCMKYI.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-YG6NOLNL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-2MOKMWLD.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-VZGV2Z2Y.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-O2XFH626.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "default"
+      ],
+      "entryPoint": "src/pages/ShareView.tsx",
+      "inputs": {
+        "src/pages/ShareView.tsx": {
+          "bytesInOutput": 22712
+        }
+      },
+      "bytes": 23189
+    },
+    ".tmp-probe/out/CoupleView-HBCRD4EH.js": {
+      "imports": [
+        {
+          "path": ".tmp-probe/out/chunk-YDQZD655.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-XCVQWQPL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-YG6NOLNL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-2MOKMWLD.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-VZGV2Z2Y.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-O2XFH626.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "default"
+      ],
+      "entryPoint": "src/pages/CoupleView.tsx",
+      "inputs": {
+        "src/pages/CoupleView.tsx": {
+          "bytesInOutput": 28495
+        },
+        "src/lib/useNowMinute.ts": {
+          "bytesInOutput": 472
+        }
+      },
+      "bytes": 29437
+    },
+    ".tmp-probe/out/chunk-YDQZD655.js": {
+      "imports": [
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "a"
+      ],
+      "inputs": {
+        "src/components/Switch.tsx": {
+          "bytesInOutput": 273
+        }
+      },
+      "bytes": 289
+    },
+    ".tmp-probe/out/AppsView-YXYJOAQC.js": {
+      "imports": [
+        {
+          "path": ".tmp-probe/out/chunk-2IMRXUWQ.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-ES7EPBJ7.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-XCVQWQPL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-O2XFH626.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "default"
+      ],
+      "entryPoint": "src/pages/AppsView.tsx",
+      "inputs": {
+        "src/pages/AppsView.tsx": {
+          "bytesInOutput": 1860
+        },
+        "src/components/AppTileIcon.tsx": {
+          "bytesInOutput": 4727
+        },
+        "src/components/AppTile.tsx": {
+          "bytesInOutput": 605
+        }
+      },
+      "bytes": 7383
+    },
+    ".tmp-probe/out/AppEntryHost-N4A2YRFO.js": {
+      "imports": [
+        {
+          "path": ".tmp-probe/out/chunk-KRT2O4QH.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-DTSMNOC2.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-OXSYXM6S.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-2IMRXUWQ.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-ES7EPBJ7.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-XCVQWQPL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-2MOKMWLD.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-VZGV2Z2Y.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-O2XFH626.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "default"
+      ],
+      "entryPoint": "src/components/AppEntryHost.tsx",
+      "inputs": {
+        "src/components/apps/SyncApp.tsx": {
+          "bytesInOutput": 5009
+        },
+        "src/lib/changeDigest.ts": {
+          "bytesInOutput": 211
+        },
+        "src/components/ChangeDigestCard.tsx": {
+          "bytesInOutput": 1119
+        },
+        "src/components/apps/AppShell.tsx": {
+          "bytesInOutput": 398
+        },
+        "src/components/apps/MisLoginForm.tsx": {
+          "bytesInOutput": 2361
+        },
+        "src/components/apps/HomeworkApp.tsx": {
+          "bytesInOutput": 10936
+        },
+        "src/lib/markdownExport.ts": {
+          "bytesInOutput": 2285
+        },
+        "src/components/apps/HomeworkSubmitPanel.tsx": {
+          "bytesInOutput": 4321
+        },
+        "src/components/apps/GradesApp.tsx": {
+          "bytesInOutput": 8369
+        },
+        "src/components/apps/CoursewareApp.tsx": {
+          "bytesInOutput": 8562
+        },
+        "src/components/apps/CalendarApp.tsx": {
+          "bytesInOutput": 6323
+        },
+        "src/components/apps/ReportCardApp.tsx": {
+          "bytesInOutput": 4760
+        },
+        "src/components/QrCanvas.tsx": {
+          "bytesInOutput": 924
+        },
+        "src/lib/qrcode.ts": {
+          "bytesInOutput": 5117
+        },
+        "src/components/apps/CampusCardApp.tsx": {
+          "bytesInOutput": 647
+        },
+        "src/components/apps/CampusNetApp.tsx": {
+          "bytesInOutput": 581
+        },
+        "src/components/apps/MailboxApp.tsx": {
+          "bytesInOutput": 10395
+        },
+        "src/components/apps/QrToolApp.tsx": {
+          "bytesInOutput": 2104
+        },
+        "src/lib/clipboard.ts": {
+          "bytesInOutput": 447
+        },
+        "src/components/apps/ClassroomApp.tsx": {
+          "bytesInOutput": 6766
+        },
+        "src/components/apps/OccupancyApp.tsx": {
+          "bytesInOutput": 7851
+        },
+        "src/components/apps/ExamsApp.tsx": {
+          "bytesInOutput": 5581
+        },
+        "src/components/apps/CitelApp.tsx": {
+          "bytesInOutput": 5082
+        },
+        "src/components/apps/PlatformAccountGate.tsx": {
+          "bytesInOutput": 3423
+        },
+        "src/lib/deviceRelay.ts": {
+          "bytesInOutput": 1498
+        },
+        "src/components/apps/PhyVlabApp.tsx": {
+          "bytesInOutput": 5577
+        },
+        "src/components/apps/PhysicsLabApp.tsx": {
+          "bytesInOutput": 3792
+        },
+        "src/components/apps/LabAddToSchedule.tsx": {
+          "bytesInOutput": 4803
+        },
+        "src/components/apps/PhyDemoApp.tsx": {
+          "bytesInOutput": 3848
+        },
+        "src/components/AppEntryHost.tsx": {
+          "bytesInOutput": 706
+        }
+      },
+      "bytes": 124714
+    },
+    ".tmp-probe/out/chunk-KRT2O4QH.js": {
+      "imports": [
+        {
+          "path": ".tmp-probe/out/chunk-DTSMNOC2.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-2MOKMWLD.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-VZGV2Z2Y.js",
+          "kind": "import-statement"
+        }
+      ],
+      "exports": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l",
+        "m",
+        "n",
+        "o",
+        "p",
+        "q",
+        "r",
+        "s",
+        "t"
+      ],
+      "inputs": {
+        "src/lib/examWindow.ts": {
+          "bytesInOutput": 1485
+        },
+        "src/lib/misSession.ts": {
+          "bytesInOutput": 118
+        },
+        "src/lib/calendarBridge.ts": {
+          "bytesInOutput": 3065
+        },
+        "src/lib/icsExport.ts": {
+          "bytesInOutput": 4606
+        },
+        "src/lib/systemBrowser.ts": {
+          "bytesInOutput": 369
+        }
+      },
+      "bytes": 9931
+    },
+    ".tmp-probe/out/chunk-DTSMNOC2.js": {
+      "imports": [],
+      "exports": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "inputs": {
+        "src/lib/saveFile.ts": {
+          "bytesInOutput": 1763
+        }
+      },
+      "bytes": 1800
+    },
+    ".tmp-probe/out/chunk-OXSYXM6S.js": {
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "a",
+        "b"
+      ],
+      "inputs": {
+        "src/lib/useAbortController.ts": {
+          "bytesInOutput": 301
+        }
+      },
+      "bytes": 324
+    },
+    ".tmp-probe/out/chunk-2IMRXUWQ.js": {
+      "imports": [
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "a"
+      ],
+      "inputs": {
+        "src/components/apps/AppState.tsx": {
+          "bytesInOutput": 1204
+        }
+      },
+      "bytes": 1220
+    },
+    ".tmp-probe/out/chunk-ES7EPBJ7.js": {
+      "imports": [],
+      "exports": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "inputs": {
+        "src/lib/appRegistry.ts": {
+          "bytesInOutput": 3798
+        }
+      },
+      "bytes": 3830
+    },
+    ".tmp-probe/out/chunk-XCVQWQPL.js": {
+      "imports": [
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+        "I",
+        "J",
+        "K",
+        "L",
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l",
+        "m",
+        "n",
+        "o",
+        "p",
+        "q",
+        "r",
+        "s",
+        "t",
+        "u",
+        "v",
+        "w",
+        "x",
+        "y",
+        "z"
+      ],
+      "inputs": {
+        "src/icons.tsx": {
+          "bytesInOutput": 7130
+        }
+      },
+      "bytes": 7400
+    },
+    ".tmp-probe/out/PhotoReviewModal-YZTFI7ME.js": {
+      "imports": [
+        {
+          "path": ".tmp-probe/out/chunk-MBMCMKYI.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-YG6NOLNL.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-2MOKMWLD.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-VZGV2Z2Y.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": ".tmp-probe/out/chunk-O2XFH626.js",
+          "kind": "import-statement"
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "default"
+      ],
+      "entryPoint": "src/components/PhotoReviewModal.tsx",
+      "inputs": {
+        "src/components/PhotoReviewModal.tsx": {
+          "bytesInOutput": 5374
+        }
+      },
+      "bytes": 5591
+    },
+    ".tmp-probe/out/chunk-MBMCMKYI.js": {
+      "imports": [],
+      "exports": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i"
+      ],
+      "inputs": {
+        "src/constants.ts": {
+          "bytesInOutput": 978
+        }
+      },
+      "bytes": 1050
+    },
+    ".tmp-probe/out/chunk-YG6NOLNL.js": {
+      "imports": [
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react-dom",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "react/jsx-runtime",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "inputs": {
+        "src/lib/back.ts": {
+          "bytesInOutput": 1564
+        },
+        "src/components/Modal.tsx": {
+          "bytesInOutput": 1703
+        }
+      },
+      "bytes": 3304
+    },
+    ".tmp-probe/out/chunk-2MOKMWLD.js": {
+      "imports": [],
+      "exports": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l"
+      ],
+      "inputs": {
+        "src/lib/date.ts": {
+          "bytesInOutput": 2258
+        }
+      },
+      "bytes": 2346
+    },
+    ".tmp-probe/out/chunk-VZGV2Z2Y.js": {
+      "imports": [
+        {
+          "path": ".tmp-probe/out/chunk-O2XFH626.js",
+          "kind": "import-statement"
+        }
+      ],
+      "exports": [
+        "$",
+        "$a",
+        "A",
+        "Aa",
+        "B",
+        "Ba",
+        "C",
+        "Ca",
+        "D",
+        "Da",
+        "E",
+        "Ea",
+        "F",
+        "Fa",
+        "G",
+        "Ga",
+        "H",
+        "Ha",
+        "I",
+        "Ia",
+        "J",
+        "Ja",
+        "K",
+        "Ka",
+        "L",
+        "La",
+        "M",
+        "Ma",
+        "N",
+        "Na",
+        "O",
+        "Oa",
+        "P",
+        "Pa",
+        "Q",
+        "Qa",
+        "R",
+        "Ra",
+        "S",
+        "Sa",
+        "T",
+        "Ta",
+        "U",
+        "Ua",
+        "V",
+        "Va",
+        "W",
+        "Wa",
+        "X",
+        "Xa",
+        "Y",
+        "Ya",
+        "Z",
+        "Za",
+        "_",
+        "_a",
+        "a",
+        "aa",
+        "ab",
+        "b",
+        "ba",
+        "bb",
+        "c",
+        "ca",
+        "cb",
+        "d",
+        "da",
+        "db",
+        "e",
+        "ea",
+        "eb",
+        "f",
+        "fa",
+        "fb",
+        "g",
+        "ga",
+        "gb",
+        "h",
+        "ha",
+        "hb",
+        "i",
+        "ia",
+        "ib",
+        "j",
+        "ja",
+        "jb",
+        "k",
+        "ka",
+        "kb",
+        "l",
+        "la",
+        "lb",
+        "m",
+        "ma",
+        "mb",
+        "n",
+        "na",
+        "nb",
+        "o",
+        "oa",
+        "ob",
+        "p",
+        "pa",
+        "pb",
+        "q",
+        "qa",
+        "qb",
+        "r",
+        "ra",
+        "rb",
+        "s",
+        "sa",
+        "sb",
+        "t",
+        "ta",
+        "tb",
+        "u",
+        "ua",
+        "ub",
+        "v",
+        "va",
+        "vb",
+        "w",
+        "wa",
+        "wb",
+        "x",
+        "xa",
+        "xb",
+        "y",
+        "ya",
+        "z",
+        "za"
+      ],
+      "inputs": {
+        "src/lib/credEnvelope.ts": {
+          "bytesInOutput": 969
+        },
+        "src/api.ts": {
+          "bytesInOutput": 15385
+        }
+      },
+      "bytes": 17514
+    },
+    ".tmp-probe/out/chunk-O2XFH626.js": {
+      "imports": [],
+      "exports": [
+        "a"
+      ],
+      "inputs": {},
+      "bytes": 180
+    },
+    ".tmp-probe/out/main.css": {
+      "imports": [],
+      "inputs": {
+        "src/styles.css": {
+          "bytesInOutput": 131169
+        }
+      },
+      "bytes": 131170
+    }
+  }
+}

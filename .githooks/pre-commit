@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+resolve_node() {
+  if command -v node >/dev/null 2>&1; then
+    command -v node
+    return 0
+  fi
+  if [ -x "/d/应用/nodejs/node.exe" ]; then
+    echo "/d/应用/nodejs/node.exe"
+    return 0
+  fi
+  for p in "$HOME"/.workbuddy/binaries/node/versions/*/node.exe "$HOME"/.workbuddy-ai/binaries/node/versions/*/node.exe; do
+    if [ -x "$p" ]; then
+      echo "$p"
+      return 0
+    fi
+  done
+  echo "node"
+}
+
+NODE_BIN="$(resolve_node)"
+"$NODE_BIN" scripts/git/check-secrets.mjs --staged || exit 1
+if [ "${PRECOMMIT_TYPECHECK:-0}" = "1" ]; then
+  npm run typecheck || exit 1
+fi

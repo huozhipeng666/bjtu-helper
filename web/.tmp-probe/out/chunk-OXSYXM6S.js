@@ -1,0 +1,1 @@
+import{useCallback as t,useEffect as e,useRef as l}from"react";function c(){let r=l(null),o=t(()=>{r.current?.abort();let n=new AbortController;return r.current=n,n},[]);return e(()=>()=>{r.current?.abort()},[]),o}function a(r){return!r||typeof r!="object"?!1:r.canceled===!0?!0:r.name==="AbortError"}export{c as a,a as b};

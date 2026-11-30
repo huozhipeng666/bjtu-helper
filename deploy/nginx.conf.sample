@@ -1,0 +1,44 @@
+# bjtu-helper nginx 反向代理示例
+#
+# 用途：有域名/HTTPS 时，用 nginx 把 80/443 转发到本机 3001。
+# 用法：
+#   1. 复制为 /etc/nginx/conf.d/bjtu-helper.conf（或 sites-available + symlink）
+#   2. 把 server_name 改成你的域名
+#   3. sudo nginx -t && sudo systemctl reload nginx
+#   4. 需要 HTTPS 时先执行：sudo certbot --nginx -d helper.example.com
+#      （certbot 会自动改本文件并续期）
+
+server {
+    listen 80;
+    server_name helper.example.com;   # TODO: 改成你的域名或服务器 IP
+
+    client_max_body_size 5m;
+
+    # ── 压缩 ─────────────────────────────────────────────
+    # 不压缩的代价是实打实的：首屏 JS 461KB / CSS 116KB，gzip 后 138KB / 21KB（−73%）。
+    # gzip_proxied 必须开：JS/CSS 是 Express 反代出来的，nginx 默认不压缩 proxied 响应。
+    # gzip_vary 必须开：否则 Service Worker / 中间缓存可能把压缩版发给不支持的客户端。
+    # 这 6 条指令在 nginx 1.20 里都属于 http/server/location 上下文，写在 server 内合法。
+    gzip on;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_types text/plain text/css text/xml application/xml application/javascript application/json application/manifest+json image/svg+xml;
+
+    location / {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        # ⚠️ 必须是 $remote_addr（覆盖），不能是 $proxy_add_x_forwarded_for（追加）。
+        # 追加会把客户端自带的 X-Forwarded-For 原样保留在最前面，攻击者填一个假 IP
+        # 就能骗过 Node 侧所有基于 IP 的限流（验证码 / 登录 / 注册 / MIS 匿名通道）。
+        # 另外两份配置（nginx-server.conf / nginx-server-http.conf）也是这么写的，保持一致。
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # 可选：certbot 生成 HTTPS 配置后，HTTP 自动跳转 HTTPS
+    # return 301 https://$host$request_uri;
+}

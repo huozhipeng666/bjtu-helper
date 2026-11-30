@@ -1,0 +1,27 @@
+{
+  "_comment": "智慧课程平台 getJxz 的真实响应（2026-2027-1 学期，实测原样）。注意 WEEK_CODE 是字符串，且国庆周 2026-09-28 ~ 2026-10-04 整条不存在 —— 这正是「日期与周数对不上」的根源。scripts/test-bksy-timetable.mts 与 scripts/test-weeks-holiday-api.mjs 共用本文件。",
+  "flag": true,
+  "jxzList": [
+    { "WEEK_CODE": "0", "BEGIN_DATE": "2026-08-31", "END_DATE": "2026-09-06", "sfyk": "" },
+    { "WEEK_CODE": "1", "BEGIN_DATE": "2026-09-07", "END_DATE": "2026-09-13", "sfyk": "(有课)" },
+    { "WEEK_CODE": "2", "BEGIN_DATE": "2026-09-14", "END_DATE": "2026-09-20", "sfyk": "(有课)" },
+    { "WEEK_CODE": "3", "BEGIN_DATE": "2026-09-21", "END_DATE": "2026-09-27", "sfyk": "(有课)" },
+    { "WEEK_CODE": "4", "BEGIN_DATE": "2026-10-05", "END_DATE": "2026-10-11", "sfyk": "(有课)" },
+    { "WEEK_CODE": "5", "BEGIN_DATE": "2026-10-12", "END_DATE": "2026-10-18", "sfyk": "(有课)" },
+    { "WEEK_CODE": "6", "BEGIN_DATE": "2026-10-19", "END_DATE": "2026-10-25", "sfyk": "(有课)" },
+    { "WEEK_CODE": "7", "BEGIN_DATE": "2026-10-26", "END_DATE": "2026-11-01", "sfyk": "(有课)" },
+    { "WEEK_CODE": "8", "BEGIN_DATE": "2026-11-02", "END_DATE": "2026-11-08", "sfyk": "(有课)" },
+    { "WEEK_CODE": "9", "BEGIN_DATE": "2026-11-09", "END_DATE": "2026-11-15", "sfyk": "(有课)" },
+    { "WEEK_CODE": "10", "BEGIN_DATE": "2026-11-16", "END_DATE": "2026-11-22", "sfyk": "(有课)" },
+    { "WEEK_CODE": "11", "BEGIN_DATE": "2026-11-23", "END_DATE": "2026-11-29", "sfyk": "(有课)" },
+    { "WEEK_CODE": "12", "BEGIN_DATE": "2026-11-30", "END_DATE": "2026-12-06", "sfyk": "(有课)" },
+    { "WEEK_CODE": "13", "BEGIN_DATE": "2026-12-07", "END_DATE": "2026-12-13", "sfyk": "(有课)" },
+    { "WEEK_CODE": "14", "BEGIN_DATE": "2026-12-14", "END_DATE": "2026-12-20", "sfyk": "(有课)" },
+    { "WEEK_CODE": "15", "BEGIN_DATE": "2026-12-21", "END_DATE": "2026-12-27", "sfyk": "(有课)" },
+    { "WEEK_CODE": "16", "BEGIN_DATE": "2026-12-28", "END_DATE": "2027-01-03", "sfyk": "(有课)" },
+    { "WEEK_CODE": "17", "BEGIN_DATE": "2027-01-04", "END_DATE": "2027-01-10", "sfyk": "" },
+    { "WEEK_CODE": "18", "BEGIN_DATE": "2027-01-11", "END_DATE": "2027-01-17", "sfyk": "" },
+    { "WEEK_CODE": "19", "BEGIN_DATE": "2027-01-18", "END_DATE": "2027-01-24", "sfyk": "" },
+    { "WEEK_CODE": "20", "BEGIN_DATE": "2027-01-25", "END_DATE": "2027-01-31", "sfyk": "" }
+  ]
+}

@@ -1,0 +1,1 @@
+import{jsx as a}from"react/jsx-runtime";function l({checked:o,onChange:n,label:e,disabled:t}){return a("button",{type:"button",role:"switch","aria-checked":o,"aria-label":e,className:`sw${o?" on":""}`,disabled:t,onClick:()=>n(!o),children:a("span",{className:"sw-knob"})})}export{l as a};
