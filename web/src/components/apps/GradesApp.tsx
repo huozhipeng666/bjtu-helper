@@ -163,7 +163,7 @@ function termKeyOf(g: Grade): string {
   return [g.courseYear, g.semester].filter(Boolean).join(' ')
 }
 
-export default function GradesApp({ onBack, onToast, refreshKey }: AppEntryHostProps) {
+export default function GradesApp({ onBack, onToast, refreshKey, onOpenGradeEval }: AppEntryHostProps) {
   const [items, setItems] = useState<Grade[]>([])
   const [stats, setStats] = useState<GradeStats | null>(null)
   const [lastSyncedCount, setLastSyncedCount] = useState<number | null>(null)
@@ -513,6 +513,15 @@ export default function GradesApp({ onBack, onToast, refreshKey }: AppEntryHostP
                       >
                         {g.courseScore !== null ? g.courseScore : g.scoreText || '—'}
                       </span>
+                      {!freeMode && onOpenGradeEval && (
+                        <button
+                          type="button"
+                          className="btn btn-soft btn-sm grade-eval-btn"
+                          onClick={() => onOpenGradeEval(g)}
+                        >
+                          评价
+                        </button>
+                      )}
                       {open && hasDetail && <div className="grade-detail">{g.detail}</div>}
                     </div>
                   )

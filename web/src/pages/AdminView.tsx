@@ -4,11 +4,12 @@ import type { ActivityLevel, Course, User, UserRole } from '../types'
 import {
   AdminStats, AdminUser, AdminUserActivity, createAdminUser, deleteAdminUser, getAdminStats,
   getAdminUserActivity, getAdminUsers, resetAdminUserPassword, updateAdminUser,
-  getAdminUserCourses, type AdminUserCourses
+  getAdminUserCourses, getAdminEvaluationReports, type AdminUserCourses
 } from '../api'
 import { IconPlus, IconChevronLeft, IconSearch } from '../icons'
 import Modal from '../components/Modal'
 import AdminFeedback from '../components/AdminFeedback'
+import AdminEvaluations from '../components/AdminEvaluations'
 import { FEEDBACK_STATUS_LABEL, FEEDBACK_TYPE_LABEL } from '../constants'
 import { weekdayCN, fmtAgo, fmtDateTimeCN, parseServerTime } from '../lib/date'
 import { compressWeeks } from '../lib/weeks'
@@ -20,8 +21,8 @@ interface AdminViewProps {
   onBack?: () => void
 }
 
-/** 后台的两个板块：用户管理 / 反馈管理 */
-type AdminSection = 'users' | 'feedback'
+/** 后台的三个板块：用户管理 / 反馈管理 / 评价审核 */
+type AdminSection = 'users' | 'feedback' | 'evaluations'
 
 /* 活跃度分级 → 文案 + 样式类。分级由服务端判定（口径见 server/src/index.ts 的 activityLevel），
    这里只负责展示，避免前后端各判一套导致同一个用户在两处显示不同结论。 */
@@ -60,6 +61,7 @@ export default function AdminView({ currentUser, onBack }: AdminViewProps) {
   const [total, setTotal] = useState(0)
   const [moreLoading, setMoreLoading] = useState(false)
   const [stats, setStats] = useState<AdminStats | null>(null)
+  const [evalReportPending, setEvalReportPending] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
@@ -80,13 +82,20 @@ export default function AdminView({ currentUser, onBack }: AdminViewProps) {
   function load() {
     const ac = begin()
     setLoading(true)
-    Promise.all([getAdminUsers({ signal: ac.signal }), getAdminStats(ac.signal)])
-      .then(([u, s]) => {
+    Promise.all([
+      getAdminUsers({ signal: ac.signal }),
+      getAdminStats(ac.signal),
+      getAdminEvaluationReports({ status: 'open', limit: 1 }, ac.signal).catch(() => ({ items: [], total: 0 }))
+    ])
+      .then(([u, s, er]) => {
         if (ac.signal.aborted) return
         setUsers(u.items)
         setTotal(u.total)
         setStats(s)
-        setError('')
+        setEvalReportPending(er.total)
+        /* ⚠️ 这里不能 setError('')：操作失败写入错误后，若上一次 load() 仍在途，
+           它成功返回时会把刚写的错误清掉（用户只看到 toast、看不到失败原因）。
+           清错统一放在各操作入口开头，加载失败由下面的 catch 负责显示。 */
       })
       .catch((e) => {
         if (!ac.signal.aborted) setError(e instanceof Error ? e.message : '加载失败')
@@ -159,6 +168,7 @@ export default function AdminView({ currentUser, onBack }: AdminViewProps) {
   }
 
   async function handleToggleRole(u: AdminUser) {
+    setError('')
     const next: UserRole = u.role === 'admin' ? 'user' : 'admin'
     try {
       await updateAdminUser(u.id, { role: next })
@@ -170,6 +180,7 @@ export default function AdminView({ currentUser, onBack }: AdminViewProps) {
   }
 
   async function handleResetPassword(u: AdminUser) {
+    setError('')
     const p = window.prompt(`为「${u.username}」设置新密码（至少 ${PASSWORD_MIN} 位）`)
     if (!p) return
     if (p.length < PASSWORD_MIN) {
@@ -185,6 +196,7 @@ export default function AdminView({ currentUser, onBack }: AdminViewProps) {
   }
 
   async function handleDelete(u: AdminUser) {
+    setError('')
     if (u.id === currentUser.id) {
       setError('不能删除当前登录的管理员账号')
       return
@@ -266,10 +278,28 @@ export default function AdminView({ currentUser, onBack }: AdminViewProps) {
           反馈管理
           {stats && stats.feedbackPending > 0 && <span className="admin-seg-badge">{stats.feedbackPending}</span>}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={section === 'evaluations'}
+          className={`admin-seg-item${section === 'evaluations' ? ' active' : ''}`}
+          onClick={() => setSection('evaluations')}
+        >
+          评价审核
+          {evalReportPending > 0 && <span className="admin-seg-badge">{evalReportPending}</span>}
+        </button>
       </div>
 
       {section === 'feedback' ? (
         <AdminFeedback />
+      ) : section === 'evaluations' ? (
+        <AdminEvaluations
+          onChanged={() => {
+            getAdminEvaluationReports({ status: 'open', limit: 1 })
+              .then((r) => setEvalReportPending(r.total))
+              .catch(() => {})
+          }}
+        />
       ) : (
         <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>

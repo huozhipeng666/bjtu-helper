@@ -325,9 +325,13 @@ export default function MailboxApp({ onBack, onToast }: AppEntryHostProps) {
     } catch (err) {
       const msg = err instanceof Error ? err.message : '发送失败'
       setComposeError(msg)
-      /* 会话失效：草稿已经没意义了，直接丢掉并回登录页 */
+      /* 会话失效：草稿已经没意义了，直接丢掉并回登录页。
+         ⚠️ 错误必须转交给登录表单的 error：composeError 只在写信阶段渲染，
+         切到 login 后它不再显示 —— 不转交，用户只看到"突然回到登录页"，不知道为什么。 */
       if (/会话/.test(msg)) {
         setCompose(null)
+        setComposeError('')
+        setError(msg)
         setPhase('login')
         setLoginKey((k) => k + 1)
       }

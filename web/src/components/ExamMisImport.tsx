@@ -9,12 +9,13 @@
  * 2026-10 学校换用 sso.bjtu.edu.cn 后**没有验证码**了；未激活的账号会被直接拒绝，
  * 服务端错误文案里会提示"可能未激活"。
  */
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
-  importExams, misExams, misLogin, startMisSession,
+  importExams, misExams, misLogin,
   type ImportExamsResult, type MisExam
 } from '../api'
 import Modal from './Modal'
+import MisLoginForm, { type MisLoginCredential } from './apps/MisLoginForm'
 
 interface ExamMisImportProps {
   onClose: () => void
@@ -26,50 +27,23 @@ type Phase = 'form' | 'loggingIn' | 'fetching' | 'preview' | 'importing' | 'done
 
 export default function ExamMisImport({ onClose, onImported }: ExamMisImportProps) {
   const [phase, setPhase] = useState<Phase>('form')
-  const [sid, setSid] = useState('')
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+  /** 登录失败后 +1，让共享登录表单重开一个 SSO 会话 */
+  const [refreshToken, setRefreshToken] = useState(0)
   const [profile, setProfile] = useState<{ name: string } | null>(null)
   const [exams, setExams] = useState<MisExam[]>([])
   const [error, setError] = useState('')
   const [result, setResult] = useState<ImportExamsResult | null>(null)
-  const sidRef = useRef('')
+  /* 学号 / 密码与 SSO 会话交给共享的 MisLoginForm；会话留在池里供其他教务应用复用。 */
 
-  /*
-   * ⚠️ 卸载时不再销毁会话（2026-10-14 会话池）：导入流程登录成功的会话会留在
-   * 池里供课件 / 邮箱 / 成绩单等应用复用；不活跃 2 小时由服务端 TTL 统一清理。
-   */
-
-  async function refreshSession() {
-    setError('')
-    setPhase('form')
-    try {
-      const r = await startMisSession()
-      sidRef.current = r.sid
-      setSid(r.sid)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '登录会话建立失败，请重试')
-    }
-  }
-
-  useEffect(() => {
-    refreshSession()
-     
-  }, [])
-
-  async function handleLogin() {
-    if (!username.trim() || !password) {
-      setError('请填写学号和密码')
-      return
-    }
+  /** 由共享登录表单提交：sid 与凭据都由它持有，避免 state 落后一帧提交旧会话 */
+  async function handleLogin({ sid, username, password }: MisLoginCredential) {
     setError('')
     setPhase('loggingIn')
     try {
-      const p = await misLogin({ sid, username: username.trim(), password })
+      const p = await misLogin({ sid, username, password })
       setProfile({ name: p.name })
       setPhase('fetching')
       const r = await misExams(sid)
-      sidRef.current = '' // 会话保留在池中（其他教务应用可复用），这里无需再跟踪
       if (r.exams.length === 0) {
         setError('登录成功，但教务系统暂未公布本学期考试安排（或考试页结构已变化）。可稍后关注教务通知，或用「添加」手动登记考试。')
         setPhase('form')
@@ -79,7 +53,9 @@ export default function ExamMisImport({ onClose, onImported }: ExamMisImportProp
       setPhase('preview')
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败，请重试')
-      await refreshSession()
+      setPhase('form')
+      /* 只重开会话，不清空 error —— 否则失败原因又被吞掉 */
+      setRefreshToken((t) => t + 1)
     }
   }
 
@@ -110,39 +86,26 @@ export default function ExamMisImport({ onClose, onImported }: ExamMisImportProp
         </button>
       }
     >
-      {error && (
+      {/* 表单阶段由 MisLoginForm 显示；这里只兜预览/导入阶段 */}
+      {error && (phase === 'preview' || phase === 'importing' || phase === 'done') && (
         <div className="form-error" style={{ marginBottom: 10 }}>{error}</div>
       )}
 
       {(phase === 'form' || phase === 'loggingIn') && (
         <div>
           <p style={{ color: 'var(--text-2)', fontSize: 13, margin: '0 0 12px', lineHeight: 1.7 }}>
-            使用学校 MIS 统一身份认证登录（与交大钥匙相同的学号密码），自动抓取本学期考试安排，
-            并一键为每场考试生成 DDL 提醒。密码仅用于本次登录，不会被保存。
+            用学号密码自动抓取本学期考试安排，并生成 DDL 提醒。密码不会被保存。
           </p>
-          <div style={{ display: 'grid', gap: 10 }}>
-            <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
-              学号
-              <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="学号" autoComplete="off" disabled={busy} />
-            </label>
-            <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
-              密码
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="统一身份认证密码" autoComplete="new-password" disabled={busy} onKeyDown={(e) => { if (e.key === 'Enter' && !busy) handleLogin() }} />
-            </label>
-            <button type="button" className="btn btn-primary" onClick={handleLogin} disabled={busy}>
-              {phase === 'loggingIn' ? '正在登录…' : '登录并抓取考试'}
-            </button>
-            <div style={{ fontSize: 12, lineHeight: 1.7, color: 'var(--text-3)' }}>
-              学校已改用统一身份认证（sso.bjtu.edu.cn），登录不再需要验证码。
-              若确认密码无误仍提示错误，可能是账号<strong>还没有激活</strong>，请先到{' '}
-              <a href="https://sso.bjtu.edu.cn" target="_blank" rel="noreferrer">sso.bjtu.edu.cn</a>{' '}
-              完成激活后再试。
-            </div>
-          </div>
+          <MisLoginForm
+            onLogin={handleLogin}
+            submitLabel="登录并抓取考试"
+            busyLabel="正在登录…"
+            busy={busy}
+            error={error}
+            refreshToken={refreshToken}
+          />
           <ul style={{ color: 'var(--text-2)', fontSize: 12, margin: '14px 0 0', paddingLeft: 18, lineHeight: 1.8 }}>
-            <li>导入会覆盖当前已有的考试安排（原有考试记录将被清除），导入前可在下方预览核对</li>
-            <li>抓取的每场考试都会自动生成一条高优先级 DDL（在「DDL」页可见），无需手动添加</li>
-            <li>每分钟最多发起 15 次 MIS 登录</li>
+            <li>导入会覆盖现有考试安排，可先预览核对</li>
           </ul>
         </div>
       )}

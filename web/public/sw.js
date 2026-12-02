@@ -31,8 +31,14 @@
    v6（2026-11-15）：缓存分桶键从「Authorization 头摘要」改成「页面同步的会话作用域」
   （评审 S-01）。**必须升版本**：老缓存里的 `/api/*` 条目全都带着 `__ck=anon`
   （Cookie 认证下派生键恒为 anon），而新代码在页面同步作用域之前也读 anon 桶 ——
-  不整体清掉，就等于把"上一个账号的数据"当成"游客桶的合法缓存"继续发出去。 */
-const CACHE_NAME = 'bjtu-helper-cache-v6'
+  不整体清掉，就等于把"上一个账号的数据"当成"游客桶的合法缓存"继续发出去。
+   v8（2026-12-02）：课表 / 考试两个导入弹窗的表单统一改用共享 MisLoginForm，
+   chunk 哈希全变（CourseMisImport / ExamMisImport / MisLoginForm / app）；
+   不升版本 App 内会继续跑旧 chunk，看不到新表单。
+   v10（2026-12-02）：登录与导入弹窗的界面说明文案精简，chunk 全变，必须升版本。
+   v9（2026-12-02）：全站吞错误排查收尾（AuthForm / AdminView / MailboxApp），
+   chunk 再次全变，必须升版本。 */
+const CACHE_NAME = 'bjtu-helper-cache-v10'
 
 /** 安装时预缓存的外壳文件；只放必然存在的同源静态文件
     ⚠️ `/` 是首页、`/app` 才是应用本体，两个都要预缓存：

@@ -142,9 +142,13 @@ export default function AuthForm({ onAuthed, variant = 'page' }: AuthFormProps) 
     }
   }, [clearError, fail])
 
-  /* 进入学号登录视图时自动开一个会话 */
+  /* 进入学号登录视图时自动开一个会话。
+     ⚠️ 必须带 keepError：会话失败时 catch 会 setMisSid('')，从非空变空会再次触发本 effect；
+     若走默认路径，第二次重开成功后的 clearError() 会把刚写入的「登录会话建立失败」抹掉。
+     另一条路径同理：本 effect 的在途请求若晚于 handleMisLogin 的「会话已失效」提示返回，
+     默认路径也会把那句提示清掉 —— 都是 2026-10-22 那次「无报错登不进去」的同因变体。 */
   useEffect(() => {
-    if (mode === 'mis' && !misSid) void loadMisSession()
+    if (mode === 'mis' && !misSid) void loadMisSession({ keepError: true })
   }, [mode, misSid, loadMisSession])
 
   /** 三种视图之间切换时清掉上一屏的错误 */
@@ -246,14 +250,7 @@ export default function AuthForm({ onAuthed, variant = 'page' }: AuthFormProps) 
         {error && <div className="form-error" role="alert" id={errId}>{error}</div>}
 
         <div className="forgot-intro">
-          <p>
-            用<b>学号 + 学校统一身份认证密码</b>登录（就是登录 <b>sso.bjtu.edu.cn</b> 的那个密码）。
-          </p>
-          <p>
-            学校 2026 年换了统一身份认证，<b>登录时不再需要验证码</b>。
-            第一次登录会自动为你建好账号，<b>课表、DDL、考试都会跟着这个账号走</b>。
-          </p>
-          <p className="forgot-tip">密码只用于向学校验证身份，不会保存在本站。</p>
+          <p>用学号和统一身份认证密码登录。密码只用于验证身份，不会保存在本站。</p>
         </div>
 
         <div className="field">
@@ -297,15 +294,11 @@ export default function AuthForm({ onAuthed, variant = 'page' }: AuthFormProps) 
           {misLoading ? '正在验证…' : '登录'}
         </button>
 
-        {/* 未激活是这次换系统最常见的失败原因，且学校返回的报错和"密码错误"长得一样，
-            所以必须常驻提示，不能让用户反复试密码把自己试到锁定 */}
+        {/* 未激活报错与"密码错误"相同，保留一行引导，避免用户反复试密码被锁 */}
         <div className="auth-note">
-          提示：确认密码无误仍提示错误，通常是因为你的统一身份认证<b>还没有激活</b>。
-          请先打开{' '}
-          <a href="https://sso.bjtu.edu.cn" target="_blank" rel="noreferrer">
-            sso.bjtu.edu.cn
-          </a>{' '}
-          完成激活（首次激活需要填报手机号/邮箱并设置密码），再回来登录。
+          密码无误仍失败？请先在{' '}
+          <a href="https://sso.bjtu.edu.cn" target="_blank" rel="noreferrer">sso.bjtu.edu.cn</a>{' '}
+          激活账号。
         </div>
 
         <p className="auth-switch">

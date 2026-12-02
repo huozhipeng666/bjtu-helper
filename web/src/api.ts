@@ -7,7 +7,10 @@ import type {
   MonthData, MyFeedbackStats, Overview, Period, PlanInput, Settings, ShareDetail, ShareGroupSummary,
   StationMessage, Task, Term, ThemeMode, User, UserRole, WeekData, Exam, SemesterWeek, WeekOption,
   HomeworkList, DataChange, GradeList, GradeStats, Grade, GradeCourseType,
-  CoursewareList, MailDetail, MailListResult
+  CoursewareList, MailDetail, MailListResult,
+  CourseEvaluationsResponse, TeacherEvaluationsResponse, EvaluationSort, EvaluationTargetType,
+  EvaluationStatus, EvaluationReportsResponse, ModerationAction, ReportReason,
+  UpsertEvaluationInput, UpsertEvaluationResult
 } from './types';
 
 /* 成绩相关类型在本模块里被下游（apps/GradesApp.tsx）从这个入口 import，
@@ -2662,4 +2665,129 @@ export function discardCompose(sid: string, draftId: string): Promise<{ ok: bool
     method: 'POST',
     body: JSON.stringify({ sid, draftId })
   });
+}
+
+/* ---------------- 课程与授课教师评价（阶段 3） ---------------- */
+
+export function getCourseEvaluations(
+  params: {
+    courseCode?: string;
+    courseName?: string;
+    teacher?: string;
+    termKey?: string;
+    sort?: EvaluationSort;
+    limit?: number;
+    offset?: number;
+  },
+  signal?: AbortSignal
+): Promise<CourseEvaluationsResponse> {
+  const qs = new URLSearchParams();
+  if (params.courseCode) qs.set('courseCode', params.courseCode);
+  if (params.courseName) qs.set('courseName', params.courseName);
+  if (params.teacher) qs.set('teacher', params.teacher);
+  if (params.termKey) qs.set('termKey', params.termKey);
+  if (params.sort) qs.set('sort', params.sort);
+  if (params.limit !== undefined) qs.set('limit', String(params.limit));
+  if (params.offset !== undefined) qs.set('offset', String(params.offset));
+  return request<CourseEvaluationsResponse>(
+    `/api/evaluations/course?${qs.toString()}`,
+    signal ? { signal } : {}
+  );
+}
+
+export function getTeacherEvaluations(
+  params: {
+    teacherKey: string;
+    courseKey?: string;
+    sort?: EvaluationSort;
+    limit?: number;
+    offset?: number;
+  },
+  signal?: AbortSignal
+): Promise<TeacherEvaluationsResponse> {
+  const qs = new URLSearchParams();
+  qs.set('teacherKey', params.teacherKey);
+  if (params.courseKey) qs.set('courseKey', params.courseKey);
+  if (params.sort) qs.set('sort', params.sort);
+  if (params.limit !== undefined) qs.set('limit', String(params.limit));
+  if (params.offset !== undefined) qs.set('offset', String(params.offset));
+  return request<TeacherEvaluationsResponse>(
+    `/api/evaluations/teacher?${qs.toString()}`,
+    signal ? { signal } : {}
+  );
+}
+
+export function upsertEvaluation(body: UpsertEvaluationInput): Promise<UpsertEvaluationResult> {
+  return request<UpsertEvaluationResult>('/api/evaluations', {
+    method: 'PUT',
+    body: JSON.stringify(body)
+  });
+}
+
+export function deleteEvaluation(
+  targetType: EvaluationTargetType,
+  id: number
+): Promise<{ ok: true }> {
+  return request<{ ok: true }>(`/api/evaluations/${targetType}/${id}`, {
+    method: 'DELETE'
+  });
+}
+
+export function toggleEvaluationVote(
+  targetType: EvaluationTargetType,
+  id: number
+): Promise<{ ok: true; voted: boolean; helpfulCount: number }> {
+  return request<{ ok: true; voted: boolean; helpfulCount: number }>(
+    `/api/evaluations/${targetType}/${id}/vote`,
+    { method: 'POST' }
+  );
+}
+
+export function reportEvaluation(
+  targetType: EvaluationTargetType,
+  id: number,
+  body: { reason: ReportReason; detail?: string }
+): Promise<{ ok: true; reportCount: number; status: EvaluationStatus }> {
+  return request<{ ok: true; reportCount: number; status: EvaluationStatus }>(
+    `/api/evaluations/${targetType}/${id}/report`,
+    {
+      method: 'POST',
+      body: JSON.stringify(body)
+    }
+  );
+}
+
+export function getAdminEvaluationReports(
+  params: {
+    status?: 'open' | 'dismissed' | 'actioned';
+    targetType?: EvaluationTargetType;
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal
+): Promise<EvaluationReportsResponse> {
+  const qs = new URLSearchParams();
+  if (params.status) qs.set('status', params.status);
+  if (params.targetType) qs.set('targetType', params.targetType);
+  if (params.limit !== undefined) qs.set('limit', String(params.limit));
+  if (params.offset !== undefined) qs.set('offset', String(params.offset));
+  const s = qs.toString();
+  return request<EvaluationReportsResponse>(
+    `/api/admin/evaluations/reports${s ? `?${s}` : ''}`,
+    signal ? { signal } : {}
+  );
+}
+
+export function moderateAdminEvaluation(
+  targetType: EvaluationTargetType,
+  id: number,
+  body: { action: ModerationAction; note?: string }
+): Promise<{ ok: true; status: EvaluationStatus }> {
+  return request<{ ok: true; status: EvaluationStatus }>(
+    `/api/admin/evaluations/${targetType}/${id}/moderate`,
+    {
+      method: 'POST',
+      body: JSON.stringify(body)
+    }
+  );
 }

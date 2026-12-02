@@ -444,6 +444,136 @@ console.log('\n▶ 6. 截止期内删除与多态子表级联清理')
   check('关联投票与举报已同事务级联删除', voteRem.c === 0 && repRem.c === 0, `votes=${voteRem.c}, reports=${repRem.c}`)
 }
 
+// 7. 审核驳回后的计数复位与不可见评价举报拦截
+console.log('\n▶ 7. 审核驳回计数复位与不可见评价举报拦截')
+let fixedEvalId = 0
+{
+  const insertEnroll = db.prepare(
+    `INSERT INTO verified_enrollments
+       (user_id, source, course_code, course_key, course_name, teacher_key, term_hint,
+        course_start_date, course_end_date, term_end_date)
+     VALUES (?, 'bksy', ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+  insertEnroll.run(
+    stuA.id, 'E002001B', '审核复位测试课', '审核复位测试课', '赵老师', '2026-2027-1',
+    addDaysISO(today, -10), addDaysISO(today, 30), addDaysISO(today, 30)
+  )
+
+  const rPut = await req(stuA.token, 'PUT', '/evaluations', {
+    courseCode: 'E002001B',
+    courseName: '审核复位测试课',
+    teacherName: '赵老师',
+    termKey: '2026-2027-1',
+    courseReview: { overallScore: 4, gainScore: 4, workloadScore: 3, comment: '审核状态机回归用' },
+    teacherReview: { overallScore: 4, clarityScore: 4, gradingScore: 4, comment: '教师分页回归用' }
+  })
+  check('审核回归评价（含教师卡）提交成功', rPut.ok && rPut.data.courseEvaluationId > 0, JSON.stringify(rPut.data))
+  fixedEvalId = rPut.data.courseEvaluationId
+
+  const stuE = await createRealUser('evalStuE')
+  const reporters = [['stuB', stuB.token], ['stuC', stuC.token], ['stuD', stuD.token]]
+  for (let i = 0; i < reporters.length; i++) {
+    const [who, token] = reporters[i]
+    const expected = i === reporters.length - 1 ? 'auto_hidden' : 'visible'
+    const r = await req(token, 'POST', `/evaluations/course/${fixedEvalId}/report`, { reason: 'spam' })
+    check(`${who} 举报后状态为 ${expected}`, r.ok && r.data.status === expected, JSON.stringify(r.data))
+  }
+
+  const rHiddenReport = await req(stuE.token, 'POST', `/evaluations/course/${fixedEvalId}/report`, { reason: 'abuse' })
+  check('已折叠评价拒绝继续举报（400）', rHiddenReport.status === 400, String(rHiddenReport.status))
+
+  const rDismiss = await req(adminUser.token, 'POST', `/admin/evaluations/course/${fixedEvalId}/moderate`, {
+    action: 'dismiss', note: '举报不成立'
+  })
+  check('管理员驳回后评价恢复 visible', rDismiss.ok && rDismiss.data.status === 'visible', JSON.stringify(rDismiss.data))
+
+  const row = db.prepare('SELECT report_count, status FROM course_evaluations WHERE id = ?').get(fixedEvalId)
+  check('驳回后 report_count 复位为 0', row.report_count === 0 && row.status === 'visible', JSON.stringify(row))
+
+  const rAgain = await req(stuE.token, 'POST', `/evaluations/course/${fixedEvalId}/report`, { reason: 'other' })
+  check('驳回后新举报只计 1 次，不再立即折叠', rAgain.ok && rAgain.data.reportCount === 1 && rAgain.data.status === 'visible', JSON.stringify(rAgain.data))
+}
+
+// 8. 教师资格空集合绕过拦截
+console.log('\n▶ 8. 凭证无教师时禁止给任意教师打分')
+{
+  const insertEnroll = db.prepare(
+    `INSERT INTO verified_enrollments
+       (user_id, source, course_code, course_key, course_name, teacher_key, term_hint,
+        course_start_date, course_end_date, term_end_date)
+     VALUES (?, 'bksy', ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+  insertEnroll.run(
+    stuA.id, 'E002002B', '无教师凭证课', '无教师凭证课', '', '2026-2027-1',
+    addDaysISO(today, -10), addDaysISO(today, 30), addDaysISO(today, 30)
+  )
+
+  const rGet = await req(stuA.token, 'GET', '/evaluations/course?courseCode=E002002B&courseName=无教师凭证课&termKey=2026-2027-1')
+  check(
+    '无教师凭证课程解析出的可评价教师集合为空',
+    rGet.ok && rGet.data.eligibility?.verified === true &&
+      Array.isArray(rGet.data.eligibility.canReviewTeachers) && rGet.data.eligibility.canReviewTeachers.length === 0,
+    JSON.stringify(rGet.data.eligibility)
+  )
+
+  const rPut = await req(stuA.token, 'PUT', '/evaluations', {
+    courseCode: 'E002002B',
+    courseName: '无教师凭证课',
+    teacherName: '野生老师',
+    termKey: '2026-2027-1',
+    teacherReview: { overallScore: 5, clarityScore: 5, gradingScore: 5 }
+  })
+  check('凭证无教师时给任意老师打分被 403 拦截', rPut.status === 403, String(rPut.status))
+}
+
+// 9. 教师评价独立分页（teacherTotal + offset）
+console.log('\n▶ 9. 教师评价分页字段与 offset')
+{
+  const q = 'courseCode=E002001B&courseName=审核复位测试课&termKey=2026-2027-1&limit=1&offset='
+  const r0 = await req(stuB.token, 'GET', `/evaluations/course?${q}0`)
+  const r1 = await req(stuB.token, 'GET', `/evaluations/course?${q}1`)
+  check('返回 teacherTotal 且与该课教师评价条数一致', r0.ok && r0.data.teacherTotal === 1, JSON.stringify(r0.data?.teacherTotal))
+  check('offset=0 返回 1 条教师评价', r0.ok && r0.data.teacherItems.length === 1, JSON.stringify(r0.data?.teacherItems?.length))
+  check('offset=1 返回 0 条（旧实现会错误重复第一页）', r1.ok && r1.data.teacherItems.length === 0, JSON.stringify(r1.data?.teacherItems?.length))
+}
+
+// 10. 删除用户时清理多态关联行（vote/report 无外键级联）
+console.log('\n▶ 10. 删除用户时清理孤儿投票/举报')
+{
+  const stuF = await createRealUser('evalStuF')
+  const insertEnroll = db.prepare(
+    `INSERT INTO verified_enrollments
+       (user_id, source, course_code, course_key, course_name, teacher_key, term_hint,
+        course_start_date, course_end_date, term_end_date)
+     VALUES (?, 'bksy', ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+  insertEnroll.run(
+    stuF.id, 'E001003B', '进行中课程', '进行中课程', '陈老师', '2026-2027-1',
+    addDaysISO(today, -10), addDaysISO(today, 30), addDaysISO(today, 30)
+  )
+
+  const rPut = await req(stuF.token, 'PUT', '/evaluations', {
+    courseCode: 'E001003B',
+    courseName: '进行中课程',
+    teacherName: '陈老师',
+    termKey: '2026-2027-1',
+    courseReview: { overallScore: 3, gainScore: 3, workloadScore: 3, comment: '待删用户评价' }
+  })
+  check('待删用户提交评价成功', rPut.ok, JSON.stringify(rPut.data))
+  const orphanEvalId = rPut.data.courseEvaluationId
+
+  const rVote = await req(stuB.token, 'POST', `/evaluations/course/${orphanEvalId}/vote`, {})
+  const rRep = await req(stuC.token, 'POST', `/evaluations/course/${orphanEvalId}/report`, { reason: 'other' })
+  check('其他用户对该评价点赞/举报成功', rVote.ok && rRep.ok, JSON.stringify({ vote: rVote.status, report: rRep.status }))
+
+  const rDel = await req(adminUser.token, 'DELETE', `/admin/users/${stuF.id}`)
+  check('管理员删除用户成功', rDel.ok, JSON.stringify(rDel.data))
+
+  const afterV = db.prepare('SELECT COUNT(*) AS c FROM evaluation_votes WHERE target_type = ? AND target_id = ?').get('course', orphanEvalId)
+  const afterR = db.prepare('SELECT COUNT(*) AS c FROM evaluation_reports WHERE target_type = ? AND target_id = ?').get('course', orphanEvalId)
+  check('用户删除后关联投票/举报一并清理，无孤儿行', afterV.c === 0 && afterR.c === 0, `votes=${afterV.c}, reports=${afterR.c}`)
+}
+
 db.close()
-console.log(`\n──────── 课程评价阶段 2 回归：${pass} 通过 / ${fail} 失败 ────────`)
+console.log(`\n──────── 课程评价回归（审核状态机/资格/分页/孤儿清理）：${pass} 通过 / ${fail} 失败 ────────`)
 process.exit(fail === 0 ? 0 : 1)

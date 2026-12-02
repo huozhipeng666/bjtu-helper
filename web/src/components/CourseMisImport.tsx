@@ -24,19 +24,19 @@
  * 学号与密码只在本弹窗内存中存在，提交后服务端瞬时使用、不落库；
  * 验证码为 CAS 算术题图片（如 3+4=?），人工计算输入，无需额外服务。
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   misCourses,
   misLogin,
   misTimetable,
   replaceCourses,
-  startMisSession,
   updateSettings,
   type MisCourse,
   type MisSemesterInfo,
   type MisTimetableResult
 } from '../api'
 import Modal from './Modal'
+import MisLoginForm, { type MisLoginCredential } from './apps/MisLoginForm'
 import ConflictBanner from './ConflictBanner'
 import { describePair, findConflicts } from '../lib/conflicts'
 import { weekSummary } from '../lib/weeks'
@@ -70,11 +70,11 @@ const DEFAULT_SOURCE: Source = SOURCE_ORDER[0]
 const SOURCE_META: Record<Source, { label: string; hint: string }> = {
   aa: {
     label: '本科教务',
-    hint: '教务系统的「我的课表」（信息查询 → 我的课表）。登录后自动读取课名、时间、教室与学分。只给「第 N 周」，日期按开学日推算，放假周之后的周次可能整体偏一周。'
+    hint: '只给「第 N 周」，放假周之后可能偏一周。'
   },
   bksy: {
     label: '智慧课程平台',
-    hint: '本科生院教学服务平台 → 智慧课程平台 → 课表。平台直接给出每周的起止日期，放假周会整周跳过，周次与日期不会错位。'
+    hint: '直接给出每周日期，放假周自动跳过，周次更准。'
   }
 }
 
@@ -86,9 +86,8 @@ const SOURCES: { key: Source; label: string; hint: string }[] = SOURCE_ORDER.map
 export default function CourseMisImport({ onClose, onImported }: CourseMisImportProps) {
   const [phase, setPhase] = useState<Phase>('form')
   const [source, setSource] = useState<Source>(DEFAULT_SOURCE)
-  const [sid, setSid] = useState('')
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+  /** 登录失败后 +1，让共享登录表单重开一个 SSO 会话（旧的在服务端已销毁） */
+  const [refreshToken, setRefreshToken] = useState(0)
   const [profile, setProfile] = useState<{ name: string; identity: string; department: string } | null>(null)
   const [courses, setCourses] = useState<MisCourse[]>([])
   /** 教务官方总学分（仅 AA 来源能拿到） */
@@ -101,47 +100,22 @@ export default function CourseMisImport({ onClose, onImported }: CourseMisImport
   const [syncSemester, setSyncSemester] = useState(true)
   const [error, setError] = useState('')
   const [result, setResult] = useState('')
-  /** 会话凭证 ref（会话池共享：登录成功的会话留给全部教务应用复用，卸载不销毁） */
-  const sidRef = useRef('')
-
   /*
-   * ⚠️ 卸载时不再销毁会话（2026-10-14 会话池）：导入流程登录成功的会话会留在
-   * 池里供课件 / 邮箱 / 成绩单等应用复用；不活跃 2 小时由服务端 TTL 统一清理。
+   * 学号 / 密码输入与 SSO 会话交给共享的 MisLoginForm（课件 / 邮箱 / 成绩单同款），
+   * 卸载不销毁会话：登录成功的会话留在池里给其他教务应用复用，2 小时不活跃由服务端 TTL 清理。
    */
 
-  async function refreshSession() {
-    setError('')
-    setPhase('form')
-    try {
-      const r = await startMisSession()
-      sidRef.current = r.sid
-      setSid(r.sid)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '登录会话建立失败，请重试')
-    }
-  }
-
-  // 打开弹窗即开一个 SSO 会话（新流程没有验证码）
-  useEffect(() => {
-    refreshSession()
-     
-  }, [])
-
-  async function handleLogin() {
-    if (!username.trim() || !password) {
-      setError('请填写学号和密码')
-      return
-    }
+  /** 由共享登录表单提交：sid 与凭据都由它持有，避免 state 落后一帧提交旧会话 */
+  async function handleLogin({ sid, username, password }: MisLoginCredential) {
     setError('')
     setPhase('loggingIn')
     try {
-      const p = await misLogin({ sid, username: username.trim(), password })
+      const p = await misLogin({ sid, username, password })
       setProfile(p)
       setPhase('fetching')
 
       if (source === 'bksy') {
         const r = await misTimetable(sid)
-        sidRef.current = '' // 会话保留在池中（其他教务应用可复用），这里无需再跟踪
         if (r.courses.length === 0) {
           setError(
             '登录成功，但智慧课程平台的课表为空（可能当前学期没有排课）。可切换到「本科教务」重试，' +
@@ -160,7 +134,6 @@ export default function CourseMisImport({ onClose, onImported }: CourseMisImport
       }
 
       const r = await misCourses(sid)
-      sidRef.current = '' // 会话保留在池中（其他教务应用可复用），这里无需再跟踪
       if (r.courses.length === 0) {
         setError('登录成功，但教务系统课表为空（可能当前学期没有排课），请尝试拍照导入或手动添加课程')
         setPhase('form')
@@ -176,8 +149,9 @@ export default function CourseMisImport({ onClose, onImported }: CourseMisImport
       setPhase('preview')
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败，请重试')
-      // 登录失败后服务端已销毁该 SSO 会话，重新开一个
-      await refreshSession()
+      setPhase('form')
+      /* 只让表单重开会话，不清空 error —— 否则失败原因又被吞掉，按钮闪一下就没了 */
+      setRefreshToken((t) => t + 1)
     }
   }
 
@@ -272,7 +246,8 @@ export default function CourseMisImport({ onClose, onImported }: CourseMisImport
         </button>
       }
     >
-      {error && (
+      {/* 表单阶段由 MisLoginForm 在自己的密码框下显示；这里只兜预览/导入阶段 */}
+      {error && (phase === 'preview' || phase === 'importing' || phase === 'done') && (
         <div className="form-error" style={{ marginBottom: 10 }}>
           {error}
         </div>
@@ -281,8 +256,7 @@ export default function CourseMisImport({ onClose, onImported }: CourseMisImport
       {(phase === 'form' || phase === 'loggingIn') && (
         <div>
           <p style={{ color: 'var(--text-2)', fontSize: 13, margin: '0 0 10px', lineHeight: 1.7 }}>
-            使用学校 MIS 统一认证登录（与交大钥匙相同的学号密码），自动拉取本学期课表。
-            密码仅用于本次登录，不会被保存。
+            用学号密码自动拉取本学期课表，密码不会被保存。
           </p>
 
           {/* 来源切换：顺序与默认值都取自 SOURCE_ORDER —— 改回智慧平台只需动那个数组 */}
@@ -304,48 +278,17 @@ export default function CourseMisImport({ onClose, onImported }: CourseMisImport
             {activeSource.hint}
           </p>
 
-          <div style={{ display: 'grid', gap: 10 }}>
-            <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
-              学号
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="学号"
-                autoComplete="off"
-                disabled={busy}
-              />
-            </label>
-            <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
-              密码
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="统一身份认证密码"
-                autoComplete="new-password"
-                disabled={busy}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !busy) handleLogin()
-                }}
-              />
-            </label>
-            <button type="button" className="btn btn-primary" onClick={handleLogin} disabled={busy}>
-              {phase === 'loggingIn' ? '正在登录…' : '登录并获取课表'}
-            </button>
-            <div style={{ fontSize: 12, lineHeight: 1.7, color: 'var(--text-3)' }}>
-              学校已改用统一身份认证（sso.bjtu.edu.cn），登录不再需要验证码。
-              若确认密码无误仍提示错误，可能是账号<strong>还没有激活</strong>，请先到{' '}
-              <a href="https://sso.bjtu.edu.cn" target="_blank" rel="noreferrer">
-                sso.bjtu.edu.cn
-              </a>{' '}
-              完成激活后再试。
-            </div>
-          </div>
+          {/* 与课件 / 邮箱 / 成绩单共用同一套教务登录表单，外观与输入规范一致 */}
+          <MisLoginForm
+            onLogin={handleLogin}
+            submitLabel="登录并获取课表"
+            busyLabel="正在登录…"
+            busy={busy}
+            error={error}
+            refreshToken={refreshToken}
+          />
           <ul style={{ color: 'var(--text-2)', fontSize: 12, margin: '14px 0 0', paddingLeft: 18, lineHeight: 1.8 }}>
-            <li>导入会覆盖当前学期课表（原有课程将被清除），导入前可先在下方预览核对</li>
-            <li>研究生请使用拍照导入或手动添加课程，本功能解析的是本科课表</li>
-            <li>每分钟最多发起 15 次 MIS 登录</li>
+            <li>导入会覆盖现有课表，可先预览核对；研究生请用拍照导入</li>
           </ul>
         </div>
       )}

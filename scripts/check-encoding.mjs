@@ -31,7 +31,15 @@ const files = [
   'web/src/components/apps/MisLoginForm.tsx',
   'web/src/components/CourseMisImport.tsx',
   'web/src/components/ExamMisImport.tsx',
-  'web/src/lib/misSession.ts'
+  'web/src/lib/misSession.ts',
+  'web/src/lib/evalHelpers.ts',
+  'web/src/lib/releaseNotice.ts',
+  'web/src/components/CourseDetailModal.tsx',
+  'web/src/components/EvaluationModal.tsx',
+  'web/src/components/TeacherReviewsModal.tsx',
+  'web/src/components/EvalReviewCard.tsx',
+  'web/src/components/AdminEvaluations.tsx',
+  'web/src/components/ReleaseNoticeBar.tsx'
 ]
 
 let bad = 0

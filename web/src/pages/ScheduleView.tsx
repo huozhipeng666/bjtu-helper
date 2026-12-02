@@ -27,6 +27,8 @@ interface ScheduleViewProps {
   onMutated: (opts?: { settings?: boolean }) => void
   onEditTask: (task: Task) => void
   onEditCourse: (course: Course) => void
+  /** 点击课程卡/网格块优先打开课程详情弹窗（内含评价与编辑入口） */
+  onOpenCourseDetail?: (course: Course) => void
   onAddCourse: () => void
   onImportPhoto: () => void
   onOpenSettings: () => void
@@ -104,6 +106,7 @@ export default function ScheduleView({
   onMutated,
   onEditTask,
   onEditCourse,
+  onOpenCourseDetail,
   onAddCourse,
   onImportPhoto,
   onOpenSettings,
@@ -325,11 +328,11 @@ export default function ScheduleView({
                 className="course-card"
                 role="button"
                 tabIndex={0}
-                onClick={() => onEditCourse(c)}
+                onClick={() => (onOpenCourseDetail ?? onEditCourse)(c)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault()
-                    onEditCourse(c)
+                    ;(onOpenCourseDetail ?? onEditCourse)(c)
                   }
                 }}
               >
@@ -579,7 +582,7 @@ export default function ScheduleView({
                   <WeekGrid
                     week={week}
                     periods={settings?.periods ?? []}
-                    onEditCourse={(c) => onEditCourse(c)}
+                    onEditCourse={(c) => (onOpenCourseDetail ?? onEditCourse)(c)}
                     compact={prefs.compact}
                     autoWeekend={prefs.autoWeekend}
                     showInactive={prefs.showInactive}

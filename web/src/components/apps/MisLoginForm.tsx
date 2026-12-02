@@ -172,9 +172,7 @@ export default function MisLoginForm({
       </div>
 
       <div className="field-hint">
-        学校已改用统一身份认证（sso.bjtu.edu.cn），登录时不再需要验证码。
-        如果确认密码无误仍提示错误，可能是你的账号<strong>还没有激活</strong>，
-        请先到 <a href="https://sso.bjtu.edu.cn" target="_blank" rel="noreferrer">sso.bjtu.edu.cn</a> 完成激活后再回来登录。
+        密码无误仍失败？请先在 <a href="https://sso.bjtu.edu.cn" target="_blank" rel="noreferrer">sso.bjtu.edu.cn</a> 激活账号。
       </div>
     </div>
   )

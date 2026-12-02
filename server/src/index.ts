@@ -4946,7 +4946,22 @@ app.delete('/api/admin/users/:id', authenticate, requireAdmin, (req, res) => {
     if (target.role === 'admin' && countAdmins() <= 1) {
       throw new HttpError(400, '至少需要保留一个管理员')
     }
-    db.prepare('DELETE FROM users WHERE id = ?').run(id)
+    /* 评价的 vote / report 通过多态 target_type + target_id 关联，没有外键可级联。
+       用户被删时其评价随 ON DELETE CASCADE 消失，但他人对这些评价的点赞/举报会变成
+       永远查不到目标的孤儿行（后台只显示「原评价已被作者删除」且持续堆积），同事务清理。 */
+    tx(() => {
+      db.prepare(
+        `DELETE FROM evaluation_votes
+         WHERE (target_type = 'course' AND target_id IN (SELECT id FROM course_evaluations WHERE user_id = ?))
+            OR (target_type = 'teacher' AND target_id IN (SELECT id FROM teacher_evaluations WHERE user_id = ?))`
+      ).run(id, id)
+      db.prepare(
+        `DELETE FROM evaluation_reports
+         WHERE (target_type = 'course' AND target_id IN (SELECT id FROM course_evaluations WHERE user_id = ?))
+            OR (target_type = 'teacher' AND target_id IN (SELECT id FROM teacher_evaluations WHERE user_id = ?))`
+      ).run(id, id)
+      db.prepare('DELETE FROM users WHERE id = ?').run(id)
+    })
     res.json({ ok: true })
   } catch (err) {
     fail(res, err)
@@ -6432,7 +6447,9 @@ app.post('/api/ddl/import/remove', authenticate, requireRealUser, (req, res) => 
 /* ==================== 课程与授课教师评价（阶段 2） ====================
    所有读写接口强制要求真实账号（authenticate + requireRealUser），游客一律 403；
    管理审核接口要求 requireAdmin；写操作按 userId 限流，并受 EVALUATIONS_ENABLED /
-   EVALUATIONS_READONLY 运维降级开关控制。 */
+   EVALUATIONS_READONLY 运维降级开关控制。
+   审核接口同样叠加 EVALUATIONS_ENABLED（总开关一关，整条链路都停），但刻意不叠加
+   EVALUATIONS_READONLY：只读维护期间用户不能提交，管理员仍须能下架违规内容。 */
 const evalWriteLimit = makeSlidingWindowLimiter(3600_000, RATE_LIMIT_WRITE_PER_HOUR)
 const evalVoteLimit = makeSlidingWindowLimiter(3600_000, RATE_LIMIT_VOTE_PER_HOUR)
 const evalReportLimit = makeSlidingWindowLimiter(3600_000, RATE_LIMIT_REPORT_PER_HOUR)
@@ -6561,7 +6578,7 @@ app.post(
   }
 )
 
-app.get('/api/admin/evaluations/reports', authenticate, requireAdmin, (req, res) => {
+app.get('/api/admin/evaluations/reports', authenticate, requireAdmin, requireEvaluationsEnabled, (req, res) => {
   try {
     const q = req.query
     res.json(
@@ -6577,7 +6594,7 @@ app.get('/api/admin/evaluations/reports', authenticate, requireAdmin, (req, res)
   }
 })
 
-app.post('/api/admin/evaluations/:targetType/:id/moderate', authenticate, requireAdmin, (req, res) => {
+app.post('/api/admin/evaluations/:targetType/:id/moderate', authenticate, requireAdmin, requireEvaluationsEnabled, (req, res) => {
   try {
     res.json(
       moderateEvaluation(

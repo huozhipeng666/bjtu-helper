@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Course, Settings, Task, ThemeMode, User } from './types'
+import type { Course, CourseEvaluationsResponse, Grade, Settings, Task, ThemeMode, User } from './types'
 import {
   clearToken, getSettings, logout, markOnboarded, me, setToken, getUnreadMessageCount,
   ensureGuestSession, getGuestPending, claimGuest, getHome, getTasks,
@@ -37,6 +37,9 @@ import { useKeyboardInset } from './lib/useKeyboardInset'
 /* 账号信息自动更新：冷启动后台触发 + 陈旧提示 + 本次更新报告。规则全在服务端，这里只调度。 */
 import StaleNoticeBar from './components/StaleNoticeBar'
 import UpdateReportBar from './components/UpdateReportBar'
+import ReleaseNoticeBar from './components/ReleaseNoticeBar'
+import { hasSeenReleaseNotice, markReleaseNoticeSeen } from './lib/releaseNotice'
+import type { CourseDetailSubject } from './lib/evalHelpers'
 import {
   clearWarmSnapshots, getAutoRefreshReport, getAutoRefreshState, markAutoRefreshReportRead,
   readAutoRefreshPref, readStaleDismissed, runAutoRefresh, stashWarmSnapshots,
@@ -88,6 +91,9 @@ const CourseMisImport = lazy(() => import('./components/CourseMisImport'))
 const LoginSheet = lazy(() => import('./components/LoginSheet'))
 const OnboardingGuide = lazy(() => import('./components/OnboardingGuide'))
 const RecogFab = lazy(() => import('./components/RecogFab'))
+const CourseDetailModal = lazy(() => import('./components/CourseDetailModal'))
+const EvaluationModal = lazy(() => import('./components/EvaluationModal'))
+const TeacherReviewsModal = lazy(() => import('./components/TeacherReviewsModal'))
 
 /**
  * 空闲时预热 chunk：首屏画完后，在浏览器空闲里把上面这些动态 import 提前拉下来。
@@ -173,15 +179,16 @@ function parseTabHash(): { tab: Tab; showApps: boolean; appPage: string | null }
  * ⚠️ 这里只是前端的**引导**：真正的拦截在服务端 requireRealUser（返回 403）。
  * 前端藏按钮挡不住任何人，所以任何"安全"判断都不要只写在这里。
  */
-type GuestAction = 'mis' | 'photo' | 'exam' | 'share' | 'couple'
+type GuestAction = 'mis' | 'photo' | 'exam' | 'share' | 'couple' | 'eval'
 
-/** 三个动作对应的引导文案：说清"登录能得到什么"，而不是干巴巴一句"请先登录" */
+/** 几个动作对应的引导文案：说清"登录能得到什么"，而不是干巴巴一句"请先登录" */
 const LOGIN_REASON: Record<GuestAction, string> = {
   mis: '登录后即可用学号一键导入本学期课表，自动读取课名、时间、教室与学分。',
   photo: '登录后即可拍照识别课表截图，自动生成课程。',
   exam: '登录后即可从教务系统抓取本学期考试安排，并一键生成 DDL。',
   share: '登录后即可创建/加入空闲课表群组 —— 共享需要稳定账号，游客身份会被定期回收。',
-  couple: '登录后即可绑定情侣课表，两个人的课表会保存在各自账号里。'
+  couple: '登录后即可绑定情侣课表，两个人的课表会保存在各自账号里。',
+  eval: '登录后即可查看全站同学匿名评价，并在教务同步课程中发表评价。'
 }
 
 /* ---------------- toast 计时（评审 A-06/U-12）----------------
@@ -483,6 +490,19 @@ export default function App() {
 
   const [courseOpen, setCourseOpen] = useState(false)
   const [courseInitial, setCourseInitial] = useState<Course | null>(null)
+  const [detailSubject, setDetailSubject] = useState<CourseDetailSubject | null>(null)
+  const [detailRefreshTick, setDetailRefreshTick] = useState(0)
+  const [evalModalTarget, setEvalModalTarget] = useState<{
+    data: CourseEvaluationsResponse
+    initialTeacher?: string
+  } | null>(null)
+  const [teacherModalTarget, setTeacherModalTarget] = useState<{
+    teacherName: string
+    initialCourseKey?: string
+  } | null>(null)
+  const [teacherRefreshTick, setTeacherRefreshTick] = useState(0)
+  const pendingEvalSubjectRef = useRef<CourseDetailSubject | null>(null)
+  const [releaseSeen, setReleaseSeen] = useState(() => hasSeenReleaseNotice())
   const [taskOpen, setTaskOpen] = useState(false)
   const [taskInitial, setTaskInitial] = useState<Task | null>(null)
   const [photoImportOpen, setPhotoImportOpen] = useState(false)
@@ -918,6 +938,13 @@ export default function App() {
       setPhotoImportOpen(true)
       return
     }
+    if (a === 'eval') {
+      if (pendingEvalSubjectRef.current) {
+        setDetailSubject(pendingEvalSubjectRef.current)
+        pendingEvalSubjectRef.current = null
+      }
+      return
+    }
     setAutoImport(a)
   }
 
@@ -1039,6 +1066,10 @@ export default function App() {
     setUser(null)
     setSettings(null)
     setFabReviewOpen(false)
+    setDetailSubject(null)
+    setEvalModalTarget(null)
+    setTeacherModalTarget(null)
+    pendingEvalSubjectRef.current = null
     setLoginPrompt(null)
     setClaimDialog(null)
     setPendingAction(null)
@@ -1311,6 +1342,16 @@ export default function App() {
         </div>
       )}
 
+      {/* Web 端版本新功能提示：仅在发版版本号变化时展示一次，不弹冷启动重导提示 */}
+      {!showOnboarding && !releaseSeen && (
+        <ReleaseNoticeBar
+          onDismiss={() => {
+            markReleaseNoticeSeen()
+            setReleaseSeen(true)
+          }}
+        />
+      )}
+
       {/* 自动更新报告：只在服务端记录了真实数据变化时显示一次，关闭即打标已读。 */}
       {!isGuest && updateReport && (
         <UpdateReportBar
@@ -1383,6 +1424,7 @@ export default function App() {
                 onToast={showToast}
                 refreshKey={refreshKey}
                 onMutated={handleMutated}
+                onOpenGradeEval={(grade: Grade) => setDetailSubject({ source: 'grade', grade })}
               />
             ) : (
               <AppsView
@@ -1456,6 +1498,9 @@ export default function App() {
               onMutated={handleMutated}
               onEditTask={openEditTask}
               onEditCourse={openEditCourse}
+              onOpenCourseDetail={(c) =>
+                setDetailSubject({ source: 'course', course: c, termId: settings?.currentTermId })
+              }
               onAddCourse={openNewCourse}
               onImportPhoto={() => {
                 /* 拍照导入要花钱（视觉大模型按次计费）→ 游客先登录 */
@@ -1539,6 +1584,60 @@ export default function App() {
       {courseOpen && (
         <Suspense fallback={null}>
           <CourseForm settings={settings} initial={courseInitial} onSaved={handleMutated} onClose={closeCourse} />
+        </Suspense>
+      )}
+      {detailSubject && (
+        <Suspense fallback={null}>
+          <CourseDetailModal
+            subject={detailSubject}
+            isGuest={isGuest}
+            refreshTick={detailRefreshTick}
+            onClose={() => setDetailSubject(null)}
+            onEditCourse={openEditCourse}
+            onOpenEvaluate={(data, preselectTeacher) =>
+              setEvalModalTarget({ data, initialTeacher: preselectTeacher })
+            }
+            onOpenTeacher={(teacherName, initialCourseKey) =>
+              setTeacherModalTarget({ teacherName, initialCourseKey })
+            }
+            onRequireLogin={() => {
+              pendingEvalSubjectRef.current = detailSubject
+              requireLogin('eval')
+            }}
+            onToast={showToast}
+          />
+        </Suspense>
+      )}
+      {/* 教师口碑必须先于评价表单渲染：两个浮层 z-index 相同，后挂载者在上，
+          编辑表单要盖住口碑弹窗，否则用户看不到提交按钮。 */}
+      {teacherModalTarget && (
+        <Suspense fallback={null}>
+          <TeacherReviewsModal
+            teacherName={teacherModalTarget.teacherName}
+            initialCourseKey={teacherModalTarget.initialCourseKey}
+            refreshTick={teacherRefreshTick}
+            onEditMine={(data, teacherKey) =>
+              setEvalModalTarget({ data, initialTeacher: teacherKey })
+            }
+            onClose={() => setTeacherModalTarget(null)}
+            onToast={showToast}
+          />
+        </Suspense>
+      )}
+      {evalModalTarget && (
+        <Suspense fallback={null}>
+          <EvaluationModal
+            data={evalModalTarget.data}
+            initialTeacher={evalModalTarget.initialTeacher}
+            onClose={() => setEvalModalTarget(null)}
+            onSaved={(res) => {
+              setEvalModalTarget(null)
+              setDetailRefreshTick((t) => t + 1)
+              setTeacherRefreshTick((t) => t + 1)
+              showToast(res.scoreBand ? '评价已保存，已自动附带成绩分段' : '评价已保存')
+            }}
+            onToast={showToast}
+          />
         </Suspense>
       )}
       {taskOpen && (

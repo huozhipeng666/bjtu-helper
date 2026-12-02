@@ -30,6 +30,12 @@ import {
   homeworkFilename
 } from '../../web/src/lib/markdownExport.ts'
 import {
+  cleanGradeDisplayName,
+  splitTeacherNames,
+  gradeTermIdentity,
+  formatEvalDate
+} from '../../web/src/lib/evalHelpers.ts'
+import {
   parseRecipients,
   composeHtml,
   normalizeComposeInput,
@@ -1655,6 +1661,18 @@ console.log('\n【课程评价】contentFilter 敏感词与隐私保护')
     resetSensitiveWordsCache()
     rmSync(tmpDir, { recursive: true, force: true })
   }
+}
+
+console.log('\n【课程评价前端】evalHelpers 归一化与展示辅助')
+{
+  eq('cleanGradeDisplayName 去教务前后缀', cleanGradeDisplayName('M108002B大学物理（A)Ⅱ[01]'), '大学物理（A)Ⅱ')
+  eq('cleanGradeDisplayName 短课名不动', cleanGradeDisplayName('高等数学A'), '高等数学A')
+  eq('splitTeacherNames 多分隔符去重与占位过滤', splitTeacherNames('张三 / 李四、未知教师；张三'), ['张三', '李四'])
+  eq('gradeTermIdentity 学期键与文案', gradeTermIdentity('2025-2026', '第2学期'), {
+    termKey: '2025-2026-2',
+    termLabel: '2025-2026 春'
+  })
+  eq('formatEvalDate 截断 YYYY-MM-DD', formatEvalDate('2026-11-30 14:22:00'), '2026-11-30')
 }
 
 /* ---------------- 汇总 ---------------- */

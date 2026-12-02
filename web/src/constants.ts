@@ -73,3 +73,63 @@ export const FEEDBACK_STATUS_LABEL: Record<FeedbackStatus, string> = {
   replied: '已回复',
   closed: '已关闭'
 }
+
+/* ---------------- 课程与授课教师评价（与 server/src/evaluations.ts 同源） ---------------- */
+
+export const COURSE_EVAL_TAGS = [
+  '硬核干货',
+  '实用性强',
+  '内容前沿',
+  '入门友好',
+  '任务适中',
+  '作业偏多',
+  '实验耗时',
+  '水课省心',
+  '适合跨专业',
+  '期末闭卷',
+  '大作业结课',
+  '考核透明'
+] as const
+
+export const TEACHER_EVAL_TAGS = [
+  '讲课清晰',
+  '逻辑严谨',
+  '板书/PPT好',
+  '互动充分',
+  '答疑耐心',
+  '温和友善',
+  '严格考勤',
+  '不怎么点名',
+  '捞人给力',
+  '给分大方',
+  '给分严格',
+  '考前划重点'
+] as const
+
+export const EVAL_MAX_TAGS = 5
+export const EVAL_MAX_COMMENT = 500
+export const EVAL_MAX_REPORT_DETAIL = 200
+export const EVAL_MAX_MODERATION_NOTE = 200
+
+export const REPORT_REASON_LABELS: Record<'abuse' | 'privacy' | 'spam' | 'inaccurate' | 'other', string> = {
+  abuse: '辱骂或人身攻击',
+  privacy: '包含个人隐私信息',
+  spam: '广告或违规导流',
+  inaccurate: '严重失实或恶意刷评',
+  other: '其他违规内容'
+}
+
+export const SCORE_BAND_LABEL: Record<'90+' | '80-89' | '70-79' | '60-69' | '<60' | 'level', string> = {
+  '90+': '成绩 90+',
+  '80-89': '成绩 80–89',
+  '70-79': '成绩 70–79',
+  '60-69': '成绩 60–69',
+  '<60': '成绩 <60',
+  level: '等级制成绩'
+}
+
+export const EVAL_STATUS_LABEL: Record<'visible' | 'auto_hidden' | 'admin_hidden', string> = {
+  visible: '公开中',
+  auto_hidden: '举报自动折叠',
+  admin_hidden: '管理员已下架'
+}

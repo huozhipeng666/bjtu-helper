@@ -1103,12 +1103,15 @@ export function getCourseEvaluations(
     toCourseEvalItem(r, viewerId, todayISO, flags.votedIds.has(r.id), flags.reportedIds.has(r.id))
   )
 
+  /* 教师评价与课程评价各自分页：共用 offset 但互不影响，
+     且标记查询只覆盖当前页，避免全量 rows 拉进 IN 列表。 */
+  const pagedTeacherRows = allVisibleTeacherRows.slice(offset, offset + limit)
   const teacherFlags = fetchUserTargetFlags(
     viewerId,
     'teacher',
-    allVisibleTeacherRows.map((r) => r.id)
+    pagedTeacherRows.map((r) => r.id)
   )
-  const teacherItems = allVisibleTeacherRows.slice(0, limit).map((r) =>
+  const teacherItems = pagedTeacherRows.map((r) =>
     toCourseTeacherEvalItem(
       r,
       viewerId,
@@ -1129,7 +1132,8 @@ export function getCourseEvaluations(
     eligibility: resolved.eligibility,
     items,
     teacherItems,
-    total
+    total,
+    teacherTotal: allVisibleTeacherRows.length
   }
 }
 
@@ -1322,13 +1326,8 @@ export function upsertEvaluation(
     throw new HttpError(403, eligibility.window.reason || '当前不在课程评价开放时间窗内')
   }
 
-  if (parsedTeacher) {
-    if (
-      eligibility.canReviewTeachers.length > 0 &&
-      !eligibility.canReviewTeachers.includes(primaryTeacherKey)
-    ) {
-      throw new HttpError(403, `未找到该课程授课教师「${primaryTeacherKey}」的修读凭证`)
-    }
+  if (parsedTeacher && !eligibility.canReviewTeachers.includes(primaryTeacherKey)) {
+    throw new HttpError(403, `未找到该课程授课教师「${primaryTeacherKey}」的修读凭证`)
   }
 
   const courseTeacherKey = primaryTeacherKey
@@ -1625,6 +1624,7 @@ export function reportEvaluation(
       .get(id) as { id: number; user_id: number; status: EvaluationStatus; report_count: number } | undefined
     if (!row) throw new HttpError(404, '评价不存在')
     if (row.user_id === userId) throw new HttpError(400, '不能举报自己的评价')
+    if (row.status !== 'visible') throw new HttpError(400, '该评价当前不可见，无法举报')
 
     const dup = db
       .prepare(`SELECT 1 FROM evaluation_reports WHERE target_type = ? AND target_id = ? AND reporter_id = ?`)
@@ -1636,7 +1636,15 @@ export function reportEvaluation(
        VALUES (?, ?, ?, ?, ?, 'open')`
     ).run(targetType, id, userId, reason, detail)
 
-    reportCount = row.report_count + 1
+    /* 以工单表实时计数为准，不信任评价表里的缓存值：
+       历史数据或审核裁决可能让缓存失真，实时统计同时让计数自愈。 */
+    const active = db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM evaluation_reports
+         WHERE target_type = ? AND target_id = ? AND status IN ('open', 'actioned')`
+      )
+      .get(targetType, id) as { n: number }
+    reportCount = active.n
     status = row.status
     if (reportCount >= REPORT_HIDE_THRESHOLD && row.status === 'visible') {
       status = 'auto_hidden'
@@ -1786,6 +1794,17 @@ export function moderateEvaluation(
     courseName = row.course_name
     teacherName = row.teacher_name
 
+    /* report_count 是工单数的缓存，必须随裁决同步复位：否则「驳回举报」后评价一恢复
+       公开，下一次举报就在旧计数上叠加（3+1），立刻再次自动折叠，驳回形同虚设。 */
+    const clearAllReports = () => {
+      db.prepare(
+        `UPDATE evaluation_reports
+         SET status = 'dismissed', handled_by = ?, handled_at = datetime('now')
+         WHERE target_type = ? AND target_id = ? AND status != 'dismissed'`
+      ).run(adminId, targetType, id)
+      db.prepare(`UPDATE ${table} SET report_count = 0 WHERE id = ?`).run(id)
+    }
+
     if (action === 'hide') {
       nextStatus = 'admin_hidden'
       db.prepare(
@@ -1798,6 +1817,13 @@ export function moderateEvaluation(
          SET status = 'actioned', handled_by = ?, handled_at = datetime('now')
          WHERE target_type = ? AND target_id = ? AND status = 'open'`
       ).run(adminId, targetType, id)
+      const active = db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM evaluation_reports
+           WHERE target_type = ? AND target_id = ? AND status IN ('open', 'actioned')`
+        )
+        .get(targetType, id) as { n: number }
+      db.prepare(`UPDATE ${table} SET report_count = ? WHERE id = ?`).run(active.n, id)
     } else if (action === 'restore') {
       nextStatus = 'visible'
       db.prepare(
@@ -1805,11 +1831,7 @@ export function moderateEvaluation(
          SET status = 'visible', moderated_by = ?, moderation_note = ?, updated_at = datetime('now')
          WHERE id = ?`
       ).run(adminId, note, id)
-      db.prepare(
-        `UPDATE evaluation_reports
-         SET status = 'dismissed', handled_by = ?, handled_at = datetime('now')
-         WHERE target_type = ? AND target_id = ? AND status = 'open'`
-      ).run(adminId, targetType, id)
+      clearAllReports()
     } else {
       nextStatus = row.status === 'auto_hidden' ? 'visible' : row.status
       if (row.status === 'auto_hidden') {
@@ -1819,11 +1841,7 @@ export function moderateEvaluation(
            WHERE id = ?`
         ).run(adminId, note, id)
       }
-      db.prepare(
-        `UPDATE evaluation_reports
-         SET status = 'dismissed', handled_by = ?, handled_at = datetime('now')
-         WHERE target_type = ? AND target_id = ? AND status = 'open'`
-      ).run(adminId, targetType, id)
+      clearAllReports()
     }
   })
 

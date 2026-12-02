@@ -98,17 +98,17 @@ export function fallbackTermDatesFromGrade(
   if (!m) return null
   const y1 = Number(m[1])
   const semRaw = semester.trim()
-  if (semRaw === '1' || /一|秋|上/.test(semRaw)) {
+  if (semRaw === '1' || /(?:^|\D)1(?:\D|$)|一|秋|上/.test(semRaw)) {
     const start = `${y1}-09-01`
     const end = `${y1 + 1}-01-20`
     return { courseStartDate: start, courseEndDate: end, termEndDate: end }
   }
-  if (semRaw === '2' || /二|春|下/.test(semRaw)) {
+  if (semRaw === '2' || /(?:^|\D)2(?:\D|$)|二|春|下/.test(semRaw)) {
     const start = `${y1 + 1}-02-25`
     const end = `${y1 + 1}-07-05`
     return { courseStartDate: start, courseEndDate: end, termEndDate: end }
   }
-  if (semRaw === '3' || /三|暑|夏/.test(semRaw)) {
+  if (semRaw === '3' || /(?:^|\D)3(?:\D|$)|三|暑|夏/.test(semRaw)) {
     const start = `${y1 + 1}-07-06`
     const end = `${y1 + 1}-08-20`
     return { courseStartDate: start, courseEndDate: end, termEndDate: end }

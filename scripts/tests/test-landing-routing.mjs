@@ -70,7 +70,10 @@ await send('Page.navigate', { url: `${BASE}/app` })
 let token = ''
 for (let i = 0; i < 40 && !token; i++) {
   await sleep(500)
-  token = (await evaluate(`localStorage.getItem('bjtu-token')`)) || ''
+  /* 会话改为 HttpOnly Cookie 后，应用写的是 bjtu-scope（不再是 bjtu-token），
+     landing-redirect.js 对二者取或。这里也必须两个都读，否则永远拿不到 token，
+     依赖登录态的用例会假失败。 */
+  token = (await evaluate(`localStorage.getItem('bjtu-scope') || localStorage.getItem('bjtu-token')`)) || ''
 }
 console.log(`拿到测试 token：${token ? '有' : '无 —— 后续依赖登录态的用例无法验证'}`)
 
@@ -94,7 +97,13 @@ for (const c of CASES) {
   /* 先回到 /app（同源）调整 localStorage，再去访问首页 —— 否则重定向脚本已经跑完了 */
   await send('Page.navigate', { url: `${BASE}/app` })
   await sleep(1200)
-  await evaluate(c.token && token ? `localStorage.setItem('bjtu-token', ${JSON.stringify(token)})` : `localStorage.removeItem('bjtu-token')`)
+  /* 必须同时清 bjtu-scope：landing-redirect.js 对 scope/token 取或，
+     只清 token 会让「无登录态」用例残留 scope，导致用例间互相污染。 */
+  await evaluate(
+    c.token && token
+      ? `localStorage.setItem('bjtu-scope', 'e2e-scope');localStorage.setItem('bjtu-token', ${JSON.stringify(token)})`
+      : `localStorage.removeItem('bjtu-scope');localStorage.removeItem('bjtu-token')`
+  )
   await send('Page.navigate', { url: `${BASE}/${c.query ?? ''}` })
   await sleep(2200)
   const path = await evaluate(`location.pathname`)

@@ -198,11 +198,11 @@ export function normalizeTermFromGrade(courseYear: string, semester: string): No
   const yMatch = /(\d{4})\D+(\d{4})/.exec(courseYear) ?? /(\d{4})/.exec(courseYear)
   const semRaw = semester.trim()
   const semNum =
-    semRaw === '1' || /一|秋|上/.test(semRaw)
+    semRaw === '1' || /(?:^|\D)1(?:\D|$)|一|秋|上/.test(semRaw)
       ? '1'
-      : semRaw === '2' || /二|春|下/.test(semRaw)
+      : semRaw === '2' || /(?:^|\D)2(?:\D|$)|二|春|下/.test(semRaw)
         ? '2'
-        : semRaw === '3' || /三|暑|夏/.test(semRaw)
+        : semRaw === '3' || /(?:^|\D)3(?:\D|$)|三|暑|夏/.test(semRaw)
           ? '3'
           : semRaw
 

@@ -693,3 +693,202 @@ export interface MailDetail {
   bodyText: string;
   attachments: MailAttachmentMeta[];
 }
+
+/* ---------------- 课程与授课教师评价（阶段 3） ---------------- */
+
+export type ScoreBand = '90+' | '80-89' | '70-79' | '60-69' | '<60' | 'level';
+export type EvalWindowPhase = 'unverified' | 'before_open' | 'open' | 'expired';
+export type EvaluationTargetType = 'course' | 'teacher';
+export type EvaluationStatus = 'visible' | 'auto_hidden' | 'admin_hidden';
+export type EvaluationSort = 'helpful' | 'newest';
+export type ReportReason = 'abuse' | 'privacy' | 'spam' | 'inaccurate' | 'other';
+export type ModerationAction = 'hide' | 'restore' | 'dismiss';
+
+export interface EvalWindowState {
+  verified: boolean;
+  phase: EvalWindowPhase;
+  canCreate: boolean;
+  canEdit: boolean;
+  courseEnded: boolean;
+  openDate: string;
+  courseStartDate: string;
+  courseEndDate: string;
+  editDeadline: string;
+  reason: string;
+}
+
+export interface CourseEvalPublicItem {
+  id: number;
+  targetType: 'course';
+  authorLabel: '匿名同学';
+  termKey: string;
+  termLabel: string;
+  teacherKey: string;
+  teacherName: string;
+  overallScore: number;
+  gainScore: number;
+  workloadScore: number;
+  tags: string[];
+  comment: string;
+  scoreBand: ScoreBand | null;
+  status: EvaluationStatus;
+  helpfulCount: number;
+  votedByMe: boolean;
+  reportedByMe: boolean;
+  isMine: boolean;
+  canEditMine: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TeacherEvalPublicItem {
+  id: number;
+  targetType: 'teacher';
+  authorLabel: '匿名同学';
+  courseCode: string;
+  courseKey: string;
+  courseName: string;
+  teacherKey: string;
+  teacherName: string;
+  termKey: string;
+  termLabel: string;
+  overallScore: number;
+  clarityScore: number;
+  gradingScore: number;
+  tags: string[];
+  comment: string;
+  scoreBand: ScoreBand | null;
+  status: EvaluationStatus;
+  helpfulCount: number;
+  votedByMe: boolean;
+  reportedByMe: boolean;
+  isMine: boolean;
+  canEditMine: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CourseEvalSummary {
+  count: number;
+  avgOverall: number;
+  avgGain: number;
+  avgWorkload: number;
+  topTags: { tag: string; count: number }[];
+}
+
+export interface CourseTeacherSummaryItem {
+  teacherKey: string;
+  teacherName: string;
+  count: number;
+  avgOverall: number;
+  avgClarity: number;
+  avgGrading: number;
+}
+
+export interface CourseEligibilityResult {
+  verified: boolean;
+  canReviewCourse: boolean;
+  canReviewTeachers: string[];
+  termKey: string;
+  termLabel: string;
+  window: EvalWindowState;
+  autoScoreBand: ScoreBand | null;
+  myCourseReview: CourseEvalPublicItem | null;
+  myTeacherReviews: Record<string, TeacherEvalPublicItem>;
+}
+
+export interface CourseEvaluationsResponse {
+  course: {
+    courseCode: string;
+    courseKey: string;
+    displayName: string;
+  };
+  summary: CourseEvalSummary;
+  teacherSummaries: CourseTeacherSummaryItem[];
+  eligibility: CourseEligibilityResult;
+  items: CourseEvalPublicItem[];
+  teacherItems: TeacherEvalPublicItem[];
+  total: number;
+  teacherTotal: number;
+}
+
+export interface TeacherEvaluationsResponse {
+  teacher: {
+    teacherKey: string;
+    teacherName: string;
+  };
+  summary: {
+    count: number;
+    avgOverall: number;
+    avgClarity: number;
+    avgGrading: number;
+    topTags: { tag: string; count: number }[];
+    courses: Array<{
+      courseKey: string;
+      courseCode: string;
+      courseName: string;
+      count: number;
+      avgOverall: number;
+    }>;
+  };
+  items: TeacherEvalPublicItem[];
+  total: number;
+}
+
+export interface UpsertEvaluationInput {
+  courseCode?: string;
+  courseName: string;
+  teacherName?: string;
+  termKey?: string;
+  termLabel?: string;
+  courseReview?: {
+    overallScore: number;
+    gainScore: number;
+    workloadScore: number;
+    tags: string[];
+    comment: string;
+  } | null;
+  teacherReview?: {
+    overallScore: number;
+    clarityScore: number;
+    gradingScore: number;
+    tags: string[];
+    comment: string;
+  } | null;
+}
+
+export interface UpsertEvaluationResult {
+  ok: true;
+  courseEvaluationId: number | null;
+  teacherEvaluationId: number | null;
+  scoreBand: ScoreBand | null;
+}
+
+export interface EvaluationReportItem {
+  id: number;
+  targetType: EvaluationTargetType;
+  targetId: number;
+  reason: ReportReason;
+  detail: string;
+  status: 'open' | 'dismissed' | 'actioned';
+  handledBy: number | null;
+  handledAt: string | null;
+  createdAt: string;
+  target: {
+    courseCode: string;
+    courseName: string;
+    teacherName: string;
+    termLabel: string;
+    overallScore: number;
+    tags: string[];
+    comment: string;
+    evalStatus: EvaluationStatus;
+    reportCount: number;
+    moderationNote: string;
+  } | null;
+}
+
+export interface EvaluationReportsResponse {
+  items: EvaluationReportItem[];
+  total: number;
+}
