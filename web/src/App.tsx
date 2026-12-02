@@ -572,14 +572,29 @@ export default function App() {
   /* 评审 C3（2026-10-23）：会话中途 401 的统一出口。token 被吊销（管理员重置密码 /
      学号接管 —— 都是已实现的机制）后，api.ts 会派发全局事件，这里弹登录引导。
      此前所有页面只会显示各自的「加载失败」，用户不知道自己已被登出。
-     事件本身已在 api.ts 排除登录/游客通道自身的 401，不会连环弹窗。 */
+     事件本身已在 api.ts 排除登录/游客通道自身的 401，不会连环弹窗。
+
+     ⚠️ 2026-12-02 修的缺陷：**只有"真的登录过"的人，才谈得上"登录状态失效"**。
+     首次访问时 `getLocalSessionScope()` 会就地生成一个作用域，启动流程据此认为
+     "有历史会话"，于是并行发起 `me()` 与 `getSettings()`；两者都没有 Cookie，
+     必然 401。`api.ts` 只排除了 `/api/auth/*`，`/api/settings` 的 401 照样派发事件，
+     结果新访客一进门就被弹「登录状态已失效（密码可能被重置…）」——他从来没登录过。
+
+     为什么用 user 判断、而不是"启动是否结束"（booted）：
+     401 的响应体是异步读的（`await res.json()` 之后才派发），回调可能晚于
+     游客建号完成 —— 那一刻 booted 已经是 true，闸门形同虚设。
+     实测同一份构建里首访偶尔仍会弹窗（冷启动主线程繁忙时复现）。
+     而 `user` 的口径与时间无关：null / 游客 ⇒ 不存在"登录态失效"，静默重建即可；
+     真实用户 ⇒ 会话被吊销，必须提示。guest 是服务端签发的一次性账号，
+     过期了直接换一个新的，对用户没有任何影响。 */
   useEffect(() => {
     const onSessionExpired = () => {
+      if (!user || user.isGuest) return
       setLoginPrompt({ reason: '登录状态已失效（密码可能被重置，或账号已在其他设备重新登录），请重新登录以继续。' })
     }
     window.addEventListener('bjtu:session-expired', onSessionExpired)
     return () => window.removeEventListener('bjtu:session-expired', onSessionExpired)
-  }, [])
+  }, [user])
 
   /* 评审 C8：hash ↔ {tab, appPage, profile} 单向写同步（replaceState，不压历史条目）。
      为什么不用 pushState：lib/back.ts 已经用 pushState/popstate 自管一套"应用内
@@ -1408,7 +1423,10 @@ export default function App() {
           <span className="brand-text">
             <span className="brand-name">
               {user.nickname || user.username}
-              {isGuest && <span className="guest-chip">游客</span>}
+              {/* 游客账号的昵称本身就是「游客」（服务端建号时写死的），
+                  再挂一枚「游客」小标签就会变成「游客 游客」。
+                  只在用户改过昵称之后才需要这枚标签去提示身份。 */}
+              {isGuest && user.nickname !== '游客' && <span className="guest-chip">游客</span>}
             </span>
             {/* 游客态把副标题改成一句说明，承担"告诉用户数据现在只在这台设备上"的职责 */}
             <span className="brand-sub">{isGuest ? '未登录 · 数据待保存' : '个人中心'}</span>
