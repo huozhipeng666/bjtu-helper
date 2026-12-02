@@ -392,6 +392,42 @@ button {
   flex-shrink: 0;
 }
 
+/* 头像容器（2026-12-02 改版）：未读角标要贴在**头像**右上角，而 .brand 是整个
+   「头像 + 昵称」按钮 —— 以它为定位上下文的话，角标会跑到昵称右侧，
+   看起来像挂在文字上。所以给头像单独包一层定位容器。 */
+.brand .brand-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* 顶栏未读角标：从底栏「我的」迁移而来（底栏第 4 格换成了「应用」）。
+   尺寸刻意比底栏的 .nav-dot 略大一档（16px / 字号 10px）：头像是 34px 的圆角方块，
+   15px 的角标压在它上面会显得太小、读不清两位数。 */
+.brand-badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--accent-contrast);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  letter-spacing: -0.2px;
+  /* 用页面底色描一圈：深色主题下头像本身可能很暗，没有这圈描边红点会糊进头像里 */
+  box-shadow: 0 0 0 2px var(--bg);
+  pointer-events: none;
+  /* 与底栏角标同一段入场动画（keyframes 在文件后段，全局可见）：
+     React 用 key={unread} 让它重挂载，数字一变就重播一次"来消息了"。 */
+  animation: navDotIn 0.42s var(--ease-spring) both;
+  transform-origin: 50% 50%;
+}
+
 .brand .brand-text {
   display: flex;
   flex-direction: column;
@@ -10016,8 +10052,11 @@ html[data-sch-font='lg'] .wg-block .wg-block-credit {
   /* 角标弹入直接取消：它只有 15px，降级成 0.01ms 的缩放在视觉上等同"闪一下"，
      不如干脆不播，红点直接就位。
      水珠本身的弹簧由 NavBar 在 JS 侧判断 matchMedia 后直接落位，
-     CSS 这条只管住纯 CSS 的角标动画。 */
-  .nav-dot {
+     CSS 这条只管住纯 CSS 的角标动画。
+     顶栏头像上的 .brand-badge 用同一段 navDotIn，也要一起降级 ——
+     否则「减少动态效果」只对底栏生效、对顶栏不生效，同一个红点在两处表现不一致。 */
+  .nav-dot,
+  .brand-badge {
     animation: none !important;
   }
 }

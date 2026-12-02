@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react'
 /**
  * sessionStorage 持久化的 useState（评审 C1 最小缓解，2026-10-23）。
  *
- * 背景：主界面各 tab 是 `{tab === 'week' && …}` 式条件渲染，切 tab 即卸载重挂 ——
+ * 背景：主界面各 tab 是 `{tab === 'home' && …}` 式条件渲染，切 tab 即卸载重挂 ——
  * 周视图预览到第 8 周、DDL 筛选到某门课，切个 tab 回来就全丢了。
  * 长期修法是「常驻容器 + display:none」（会改渲染树结构，风险大）；
  * 本 hook 是最小缓解：把这些**用户明确的视图选择**存进 sessionStorage，

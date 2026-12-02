@@ -1,29 +1,33 @@
 /**
- * 「应用」页 —— 功能目录。
+ * 「应用」页 —— 功能目录，**底栏第 4 格**（2026-12-02 UI 改版）。
  *
  * 信息架构照搬参考仓库的 `AppSection` 目录模型（学习 / 校园服务 / 工具），
- * 但**不照搬**它的底栏可配置模型：我们是 Web，底栏固定 4 项不开放配置，
- * 「应用」通过 App.tsx 的全屏子页机制进入（与「空闲课表」「情侣课表」同一模式）。
+ * 但**不照搬**它的底栏可配置模型：我们是 Web，底栏固定 4 项不开放配置。
+ *
+ * 改版前后的层级差异（这不是换皮，是重新划线）：
+ *   改版前：底栏是 本周/课表/DDL/我的，「应用」是从「我的」里点开的全屏子页，
+ *           所以这一页有返回箭头、且进入具体应用后底栏整体消失。
+ *   改版后：底栏是 首页/课表/DDL/应用，「应用」本身就是目的地；
+ *           具体应用是**tab 内的二级页**，底栏保持显示（见 App.tsx 的渲染分支）。
  *
  * 为什么要有搜索：
- * 目前 11 个条目一屏放得下，但目录只会越来越长（每加一个校园子系统就 +1）。
+ * 目前 16 个条目一屏放得下，但目录只会越来越长（每加一个校园子系统就 +1）。
  * 等到 20+ 再补搜索，用户已经养成"翻着找"的习惯了。现在加成本几乎为零。
  */
 import { useMemo, useState } from 'react'
 import { APP_ENTRIES, groupedEntries, type AppEntry } from '../lib/appRegistry'
 import AppTile from '../components/AppTile'
 import AppState from '../components/apps/AppState'
-import { IconChevronLeft, IconSearch, IconClose } from '../icons'
+import { IconSearch, IconClose } from '../icons'
 
 interface AppsViewProps {
-  onBack: () => void
   onOpen: (entry: AppEntry) => void
   /** 游客点受保护功能时的统一引导 */
   onRequireLogin?: () => void
   isGuest?: boolean
 }
 
-export default function AppsView({ onBack, onOpen, onRequireLogin, isGuest }: AppsViewProps) {
+export default function AppsView({ onOpen, onRequireLogin, isGuest }: AppsViewProps) {
   const [q, setQ] = useState('')
 
   const groups = useMemo(() => {
@@ -39,14 +43,9 @@ export default function AppsView({ onBack, onOpen, onRequireLogin, isGuest }: Ap
 
   return (
     <div className="apps-view">
-      {/* 返回栏沿用项目既有写法（subpage-head + btn-back + h3），
-          不新造 subheader —— 那套吸顶/安全区逻辑已经在 styles.css 里调好了。 */}
-      <div className="subpage-head">
-        <button type="button" className="btn-back" onClick={onBack} aria-label="返回">
-          <IconChevronLeft size={22} />
-        </button>
-        <h3>应用</h3>
-      </div>
+      {/* 标题按 tab 页的写法（.page-title）：这一页现在就是底栏第 4 格，
+          没有"返回"的概念。返回箭头必须删掉 —— 留着它指向的上一层已经不存在了。 */}
+      <div className="page-title" style={{ margin: '14px 2px 2px' }}>应用</div>
 
       <div className="apps-search">
         <IconSearch size={17} />

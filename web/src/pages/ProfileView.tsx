@@ -9,7 +9,7 @@ import { ACCENT_PRESETS } from '../lib/theme'
 import { useBackStep } from '../lib/back'
 import { FEEDBACK_STATUS_LABEL } from '../constants'
 import {
-  IconCalendar, IconCheck, IconChevronRight, IconDownload, IconEdit, IconGear, IconGrid,
+  IconCalendar, IconCheck, IconChevronLeft, IconChevronRight, IconDownload, IconEdit, IconGear, IconGrid,
   IconHeart, IconHelp, IconHome, IconMail, IconMoon, IconRefresh, IconSend, IconSun,
   IconTicket, IconUser, IconUsers
 } from '../icons'
@@ -29,6 +29,9 @@ import NotifySettingsCard from '../components/NotifySettingsCard'
 
 interface ProfileViewProps {
   user: User
+  /** 关闭个人中心覆盖层。本页不再是底栏 tab，全屏覆盖层必须有可见的返回出口，
+      不能只依赖 Android 返回键（浏览器里没有返回键，用户会被困住）。 */
+  onBack?: () => void
   /** 资料保存成功后回写（昵称/头像/主题） */
   onSaved: (u: User) => void
   onLogout: () => void
@@ -79,6 +82,7 @@ const THEME_OPTS: { mode: ThemeMode; label: string; icon: React.ReactNode }[] = 
  */
 export default function ProfileView({
   user,
+  onBack,
   onSaved,
   onLogout,
   onOpenAdmin,
@@ -377,6 +381,18 @@ export default function ProfileView({
 
   return (
     <div className="profile-page">
+      {/* 返回栏（2026-12-02 改版）：个人中心从 tab 变成覆盖层，必须给一个可见出口。
+          沿用项目里 subpage-head + btn-back 的既有写法（吸顶/安全区已在 CSS 里调好），
+          不新造标题栏。子页（消息/反馈）各自带返回键，不会与本条重叠 ——
+          它们走的是上面那几个提前 return。 */}
+      {onBack && (
+        <div className="subpage-head">
+          <button type="button" className="btn-back" onClick={onBack} aria-label="返回">
+            <IconChevronLeft size={22} />
+          </button>
+          <h3>个人中心</h3>
+        </div>
+      )}
       {/* 头像 + 昵称 */}
       <div className="profile-user">
         <button

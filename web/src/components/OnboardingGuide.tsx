@@ -20,7 +20,7 @@
  * 关闭后归还）与 Modal 完全同源，改一处不会只改半边。
  */
 import { useId, useRef, useState } from 'react'
-import { IconUser, IconList, IconSchedule, IconHome, IconCheck, IconDownload, IconChevronLeft } from '../icons'
+import { IconGrid, IconList, IconSchedule, IconHome, IconCheck, IconDownload, IconChevronLeft } from '../icons'
 import { useFocusTrap } from '../lib/useFocusTrap'
 
 interface OnboardingGuideProps {
@@ -34,8 +34,8 @@ interface OnboardingGuideProps {
 const FEATURES = [
   {
     icon: <IconHome size={26} />,
-    title: '本周 / 今日概览',
-    desc: '一打开就看到今天有几节课、本周有哪些 DDL，课和时间线在同一个页面里。'
+    title: '首页 · 此刻与接下来',
+    desc: '打开就能看到现在上什么课、还剩多久，以及接下来几天的课程、DDL 和考试。'
   },
   {
     icon: <IconSchedule size={26} />,
@@ -48,9 +48,9 @@ const FEATURES = [
     desc: '所有作业、考试、待办统一倒计时。点「一键添加考试信息」即可从教务直接抓考试并自动生成考试提醒。'
   },
   {
-    icon: <IconUser size={26} />,
-    title: '我的（个人中心）',
-    desc: '换头像昵称、调深浅色、订阅日历提醒；消息通知里能看管理员回复和校园邮箱。'
+    icon: <IconGrid size={26} />,
+    title: '应用',
+    desc: '作业、成绩、考试安排、校园卡、空闲课表与情侣课表都收在这里。个人中心在右上角头像里。'
   }
 ]
 
@@ -120,7 +120,7 @@ export default function OnboardingGuide({ nickname, onDone, onImportCourses }: O
             <h2 className="onb-title" id={titleId}>一键导入课表</h2>
             <p className="onb-sub">
               用学号和统一身份认证密码从<b>智慧课程平台</b>读取本学期课表，课名、时间、教室、学分自动填好，
-              顺带把学期周次也对齐 —— 之后的「本周」页立刻就是你自己的课和 DDL。
+              顺带把学期周次也对齐 —— 之后的「首页」立刻就是你自己的课和 DDL。
             </p>
 
             <div className="onb-import-note">
