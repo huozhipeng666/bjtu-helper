@@ -23,6 +23,27 @@
 import { DatabaseSync } from 'node:sqlite'
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+/** 仓库根目录：本文件位于 scripts/tests/ 下 */
+const ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
+/**
+ * 解析 tsx 的 CLI 入口（scripts/verify.mjs 的 resolveBin 同一思路）。
+ *
+ * 为什么不直接 spawn('npx', ['tsx', ...])：本仓库的依赖有两种装法 ——
+ * npm workspaces 会把 tsx 提升到根 node_modules/.bin，pnpm 式安装只留在
+ * server/node_modules 下。后者 `npx tsx` 会直接报「不是内部或外部命令」，
+ * 迁移一步 status=1，连带 3 条依赖迁移结果的断言一起假失败。
+ */
+function resolveTsxCli() {
+  const candidates = [
+    join(ROOT, 'server', 'node_modules', 'tsx', 'dist', 'cli.mjs'),
+    join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs')
+  ]
+  return candidates.find((p) => existsSync(p)) ?? ''
+}
 
 const base = process.argv[2] ?? 'http://localhost:3001/api'
 const dbPath = process.argv[3] ?? ''
@@ -217,10 +238,17 @@ if (legacySeeded) {
   await req('PUT', `/terms/${encodeURIComponent(termA)}/current`, undefined)
   check('迁移前已切回旧学期（模拟线上只有 1 个学期的状态）', (await req('GET', '/settings')).currentTermId === termA)
 
-  const r = spawnSync('npx', ['tsx', 'scripts/ops/migrate-terms.mts', `--db=${dbPath}`, '--no-backup'], {
-    encoding: 'utf8',
-    shell: process.platform === 'win32'
-  })
+  /* 直接用本地 tsx 的 CLI 入口跑（见文件头 resolveTsxCli 的说明）；
+     找不到时才退回 npx —— 后者在 pnpm 式安装下会报「不是内部或外部命令」。 */
+  const tsxCli = resolveTsxCli()
+  const migrateArgs = ['scripts/ops/migrate-terms.mts', `--db=${dbPath}`, '--no-backup']
+  const r = tsxCli
+    ? spawnSync(process.execPath, [tsxCli, ...migrateArgs], { encoding: 'utf8', cwd: ROOT })
+    : spawnSync('npx', ['tsx', ...migrateArgs], {
+        encoding: 'utf8',
+        cwd: ROOT,
+        shell: process.platform === 'win32'
+      })
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`
   /* 受限沙箱禁止派生子进程时，spawnSync 会返回 error（code=EBUSY），status/signal 均为 null。
      此时迁移脚本根本没被启动 —— 把它当作"迁移脚本执行失败"是误导性结论，
