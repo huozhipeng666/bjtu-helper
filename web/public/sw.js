@@ -37,8 +37,13 @@
    不升版本 App 内会继续跑旧 chunk，看不到新表单。
    v10（2026-12-02）：登录与导入弹窗的界面说明文案精简，chunk 全变，必须升版本。
    v9（2026-12-02）：全站吞错误排查收尾（AuthForm / AdminView / MailboxApp），
-   chunk 再次全变，必须升版本。 */
-const CACHE_NAME = 'bjtu-helper-cache-v10'
+   chunk 再次全变，必须升版本。
+   v11（2026-12-02）：UI 改版（导航与首页重构）。底栏、首页、应用页、课表页、
+   DDL 页全部重写，`app` / `HomeView` / `AppsView` / `ProfileView` / `ScheduleView` /
+   `DDLView` 的 chunk 哈希全变。**必须升版本**：不升的话，装过 PWA 的用户从桌面图标
+   进来仍会命中旧外壳，看到的是旧底栏（本周/课表/DDL/我的）—— 而那套 hash 与新代码
+   已经对不上（`#/week` 虽做了兼容映射，界面却仍是旧的），用户会以为"改版没生效"。 */
+const CACHE_NAME = 'bjtu-helper-cache-v11'
 
 /** 安装时预缓存的外壳文件；只放必然存在的同源静态文件
     ⚠️ `/` 是首页、`/app` 才是应用本体，两个都要预缓存：
