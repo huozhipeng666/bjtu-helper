@@ -1408,7 +1408,10 @@ export default function App() {
           <span className="brand-text">
             <span className="brand-name">
               {user.nickname || user.username}
-              {isGuest && <span className="guest-chip">游客</span>}
+              {/* 游客账号的昵称本身就是「游客」（服务端建号时写死的），
+                  再挂一枚「游客」小标签就会变成「游客 游客」。
+                  只在用户改过昵称之后才需要这枚标签去提示身份。 */}
+              {isGuest && user.nickname !== '游客' && <span className="guest-chip">游客</span>}
             </span>
             {/* 游客态把副标题改成一句说明，承担"告诉用户数据现在只在这台设备上"的职责 */}
             <span className="brand-sub">{isGuest ? '未登录 · 数据待保存' : '个人中心'}</span>
