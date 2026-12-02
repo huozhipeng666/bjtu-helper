@@ -194,6 +194,37 @@ export const APP_ENTRIES: AppEntry[] = [
     icon: 'sync',
     status: 'ready',
     needLogin: true
+  },
+  /* 空闲课表 / 情侣课表（2026-12-02 从「个人中心 → 时间协作」迁到这里）。
+   *
+   * 为什么放在「工具」而不是「校园服务」：它们不是学校提供的服务，
+   * 而是本站对课表的二次加工。
+   *
+   * external: true —— 这两个入口点击后由 App 直接打开全屏页（ShareView / CoupleView），
+   * 不走 AppEntryHost 的内部子页。这个字段一直存在但从未被消费，本次正式启用：
+   * 它们没有"应用子页"这种形态，硬套 AppEntryHost 会渲染成空白。
+   *
+   * needLogin: 共享课表等于把课表交给别人看，游客账号 14 天不活跃即回收，
+   * 用它加入群组等于给群主塞一个随时会消失的成员（服务端 requireRealUser 同样拦）。 */
+  {
+    id: 'freeschedule',
+    title: '空闲课表',
+    subtitle: '找到大家都有空的时间，不共享具体课程',
+    category: 'tool',
+    icon: 'freeschedule',
+    status: 'ready',
+    needLogin: true,
+    external: true
+  },
+  {
+    id: 'couple',
+    title: '情侣课表',
+    subtitle: '共同空闲、课表对比与双人倒计时',
+    category: 'tool',
+    icon: 'couple',
+    status: 'ready',
+    needLogin: true,
+    external: true
   }
 ]
 

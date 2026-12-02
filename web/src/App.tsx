@@ -1548,15 +1548,6 @@ export default function App() {
               onLogout={handleLogout}
               onToast={showToast}
               onOpenAdmin={() => setShowAdmin(true)}
-              onOpenShareGroups={() => {
-                if (!requireLogin('share')) return
-                setShowShare(true)
-              }}
-              onOpenCouple={() => {
-                if (!requireLogin('couple')) return
-                setCoupleInitialTab(undefined)
-                setShowCouple(true)
-              }}
               onOpenCouplePlans={() => {
                 if (!requireLogin('couple')) return
                 setCoupleInitialTab('plan')
@@ -1674,12 +1665,33 @@ export default function App() {
               />
             ) : (
               <AppsView
+                user={user}
+                unread={unread}
+                onOpenProfile={openProfile}
                 isGuest={!!user?.isGuest}
                 onRequireLogin={() => {
                   setPendingAction(null)
                   setLoginPrompt({ reason: '登录后即可使用成绩、作业、课件等需要学校账号的功能。' })
                 }}
                 onOpen={(entry) => {
+                  /* external 条目（空闲课表 / 情侣课表）：点开的是一整页（ShareView /
+                     CoupleView），不走 AppEntryHost 的内部子页 —— 它们没有"子页头部 +
+                     返回目录"这种形态，硬套只会渲染成空白。
+                     需要登录的引导与其余应用同一策略：先弹登录层，登录后由
+                     finishAuthFlow 自动续跑（pendingAction = share / couple）。 */
+                  if (entry.external) {
+                    if (entry.id === 'freeschedule') {
+                      if (!requireLogin('share')) return
+                      setShowShare(true)
+                      return
+                    }
+                    if (entry.id === 'couple') {
+                      if (!requireLogin('couple')) return
+                      setCoupleInitialTab(undefined)
+                      setShowCouple(true)
+                      return
+                    }
+                  }
                   /* 需要登录的功能：游客点按先引导登录（与课表导入、空闲课表同一策略）。
                      真正的拦截在服务端 requireRealUser，这里只是引导。 */
                   if (entry.needLogin && user?.isGuest) {

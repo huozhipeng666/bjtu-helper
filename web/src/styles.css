@@ -8441,6 +8441,85 @@ html[data-sch-font='lg'] .wg-block .wg-block-credit {
   container-name: apps-view;
 }
 
+/* ---- 个人中心入口卡（2026-12-02） ----
+   应用页顶部的第一块内容。视觉上刻意与下方磁贴区分：
+   它是"账号"，用整宽横卡 + 头像；磁贴是"功能"，用网格 + 小图标。
+   ⚠️ 不要给它加 position: fixed/absolute —— .apps-view 是容器查询容器，
+   会成为 fixed 子元素的包含块（见上方注释），表现是滚动时卡片跟着乱跑。 */
+.profile-entry-card {
+  display: grid;
+  grid-template-columns: 44px 1fr auto 14px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 8px 0 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-entry-card:active {
+  opacity: 0.86;
+}
+.pec-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: var(--bg-3);
+  display: block;
+}
+.pec-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--accent), var(--accent-grad-end));
+  color: var(--accent-contrast);
+  font-size: 17px;
+  font-weight: 900;
+}
+.pec-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pec-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pec-role {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+/* 未读数：与顶栏头像角标同一套红底白字，只是这里是"数字 + 背景"而不是压在头像上，
+   所以不需要 2px 描边。 */
+.pec-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--accent-contrast);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.pec-go {
+  color: var(--text-4);
+}
+
 /* ---- 搜索框 ---- */
 .apps-search {
   display: flex;

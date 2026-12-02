@@ -10,8 +10,8 @@ import { useBackStep } from '../lib/back'
 import { FEEDBACK_STATUS_LABEL } from '../constants'
 import {
   IconCalendar, IconCheck, IconChevronLeft, IconChevronRight, IconDownload, IconEdit, IconGear, IconGrid,
-  IconHeart, IconHelp, IconHome, IconMail, IconMoon, IconRefresh, IconSend, IconSun,
-  IconTicket, IconUser, IconUsers
+  IconHelp, IconHome, IconMail, IconMoon, IconRefresh, IconSend, IconSun,
+  IconTicket, IconUser
 } from '../icons'
 import {
   addTaskToCalendar, calendarPermissionState, hasNativeCalendarBridge,
@@ -37,11 +37,12 @@ interface ProfileViewProps {
   onLogout: () => void
   /** 管理员进入后台管理（仅 admin 角色显示入口） */
   onOpenAdmin?: () => void
-  /** 打开「空闲课表」（多人时间协作）；游客由 App 统一引导登录 */
-  onOpenShareGroups?: () => void
-  /** 打开「情侣课表」（默认停在「今日」页签） */
-  onOpenCouple?: () => void
-  /** 打开「情侣课表」并直接落在「共同计划」页签（点共同计划类通知时走这条） */
+  /** 打开「情侣课表」并直接落在「共同计划」页签（点共同计划类通知时走这条）。
+   *
+   *  为什么只留这一个入口：2026-12-02 改版把「空闲课表 / 情侣课表」整体迁进了应用目录，
+   *  个人中心的「时间协作」分组已删除，onOpenShareGroups / onOpenCouple 随之移除。
+   *  但这一条必须留 —— 它从「消息通知」里的共同计划提醒直接打开，不经过个人中心，
+   *  删掉就等于让那条通知点进去没有落地页。 */
   onOpenCouplePlans?: () => void
   /** 打开「应用」目录页（作业 / 成绩 / 课件 / 校园卡 / 校园网…） */
   onOpenApps?: () => void
@@ -86,8 +87,6 @@ export default function ProfileView({
   onSaved,
   onLogout,
   onOpenAdmin,
-  onOpenShareGroups,
-  onOpenCouple,
   onOpenCouplePlans,
   onOpenApps,
   onOpenMailbox,
@@ -309,7 +308,9 @@ export default function ProfileView({
            塞进通知列表会变成"通知里又嵌一个操作面板"，语义重叠。 */
         onOpenCouple={() => {
           setSub(null)
-          ;(onOpenCouplePlans ?? onOpenCouple)?.()
+          /* 只有 onOpenCouplePlans 了（个人中心的「时间协作」入口已删除）——
+             这条链路专门服务"共同计划"类通知，不存在"默认停在今日"的入口了。 */
+          onOpenCouplePlans?.()
         }}
         /* 数据变动类通知 → 离开个人中心、打开「应用」目录。
            不直接跳到具体某个应用：变动可能来自作业/成绩/课表多个域，
@@ -549,36 +550,9 @@ export default function ProfileView({
         </>
       )}
 
-      {/* 时间协作：把课表换算成"忙闲"再与别人对齐 —— 这两件事都是**关系型**功能，
-          与上面的「消息 / 联系管理员 / 我的反馈」同属"我和别人"，因此放在一起。
-          底栏不为它们加 tab：低频（一学期用几次），而底栏四个位置留给每天都用的功能。 */}
-      {(onOpenShareGroups || onOpenCouple) && (
-        <>
-          <div className="profile-section-title">时间协作</div>
-          <div className="pv-entries">
-            {onOpenShareGroups && (
-              <button type="button" className="pv-entry" onClick={onOpenShareGroups}>
-                <span className="pv-entry-ico"><IconUsers size={20} /></span>
-                <span className="pv-entry-main">
-                  <span className="pv-entry-title">空闲课表</span>
-                  <span className="pv-entry-sub">找到大家都有空的时间，不共享具体课程</span>
-                </span>
-                <IconChevronRight size={18} />
-              </button>
-            )}
-            {onOpenCouple && (
-              <button type="button" className="pv-entry" onClick={onOpenCouple}>
-                <span className="pv-entry-ico"><IconHeart size={20} /></span>
-                <span className="pv-entry-main">
-                  <span className="pv-entry-title">情侣课表</span>
-                  <span className="pv-entry-sub">共同空闲、课表对比与双人倒计时</span>
-                </span>
-                <IconChevronRight size={18} />
-              </button>
-            )}
-          </div>
-        </>
-      )}
+      {/* 时间协作（原「空闲课表 / 情侣课表」）已于 2026-12-02 整体迁入应用目录的「工具」分组。
+          这里不再保留第二个入口：个人中心是账号事务，不是功能索引；
+          同一个功能在三个地方出现，正是本轮改版要清掉的那类重复。 */}
 
       {/* 外观主题 */}
       <div className="profile-section-title">外观</div>
