@@ -14,8 +14,8 @@ import ScheduleDisplaySheet from '../components/ScheduleDisplaySheet'
 import ShareScheduleSheet from '../components/ShareScheduleSheet'
 import { ScheduleSkeleton } from '../components/Skeleton'
 import {
-  IconPlus, IconClock, IconMapPin, IconGear, IconCamera, IconBook, IconChart, IconSliders, IconShare, IconUsers,
-  IconCalendar, IconRefresh
+  IconPlus, IconClock, IconMapPin, IconGear, IconCamera, IconBook, IconChart, IconSliders, IconShare,
+  IconCalendar, IconRefresh, IconMore, IconChevronRight
 } from '../icons'
 
 type ScheduleMode = 'day' | 'week' | 'month'
@@ -34,8 +34,6 @@ interface ScheduleViewProps {
   onOpenSettings: () => void
   /** 打开课表导入弹窗（弹窗由 App 渲染，课表页只发信号） */
   onOpenMisImport?: () => void
-  /** 打开「空闲课表」（群组）——入口放在课表页标题行，因为它是"课表的另一种看法" */
-  onOpenShareGroups?: () => void
   /** 全局 toast（显示设置恢复、分享结果等提示） */
   onToast?: (msg: string) => void
 }
@@ -111,7 +109,6 @@ export default function ScheduleView({
   onImportPhoto,
   onOpenSettings,
   onOpenMisImport,
-  onOpenShareGroups,
   onToast
 }: ScheduleViewProps) {
   const [week, setWeek] = useState<WeekData | null>(null)
@@ -139,6 +136,8 @@ export default function ScheduleView({
   const { prefs, update: updatePrefs, reset: resetPrefs } = useScheduleDisplay()
   const [displayOpen, setDisplayOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
+  /** 顶部「更多」抽屉：学期设置 / 导入课表（两个一学期改一次的配置动作） */
+  const [moreOpen, setMoreOpen] = useState(false)
   /** 正在导出 .ics —— 防重复点击（导出要走一次 /api/courses，慢的时候有几百毫秒空窗） */
   const [exporting, setExporting] = useState(false)
   /** 导出用的学期：优先 terms 里的当前学期，退回镜像字段 semester */
@@ -398,37 +397,17 @@ export default function ScheduleView({
         <div className="page-title" style={{ margin: '14px 2px 0' }}>
           课表
         </div>
-        <div className="sch-head-actions">
-          {/* 导出到系统日历：把整学期课表写成 .ics。
-              放在课表页而不是设置页，是因为"导出课表"这个动作的语境就在这里；
-              藏到设置里用户根本找不到。
-              只在有课时才出现 —— 空课表导出会得到一个空文件，
-              用户会以为功能坏了。 */}
-          {uniqueCourses > 0 && (
-            <button
-              className="topbar-btn"
-              onClick={handleExport}
-              disabled={exporting}
-              aria-label="导出到系统日历"
-              title="导出到系统日历"
-            >
-              {exporting ? <IconRefresh size={22} className="icon-spin" /> : <IconCalendar size={22} />}
-            </button>
-          )}
-          {/* 空闲课表：课表的"另一种看法"（把课表换算成忙闲，和别人对齐时间），所以入口跟着课表走 */}
-          {onOpenShareGroups && (
-            <button className="topbar-btn" onClick={onOpenShareGroups} aria-label="空闲课表" title="空闲课表">
-              <IconUsers size={22} />
-            </button>
-          )}
-          <button className="topbar-btn" onClick={onOpenSettings} aria-label="学期设置" title="学期设置">
-            <IconGear size={22} />
-          </button>
-        </div>
+        {/* 顶部只留一个入口（2026-12-02 改版）：学期设置与导入课表都是「一学期改一次 / 一次」
+            的配置动作，收进「更多」抽屉；导出 / 显示 / 分享处理的是**当前这张表**，归工具栏。
+            改造前这里有 3 个图标、工具栏 2 个，五个按钮分两行排列，用户无法判断
+            哪些是"换个角度看课表"、哪些是"改这张表"。 */}
+        <button className="topbar-btn" onClick={() => setMoreOpen(true)} aria-label="更多" title="更多">
+          <IconMore size={22} />
+        </button>
       </div>
       <p className="page-sub">{weekStateLabel(week, uniqueCourses, previewDate != null)}</p>
 
-      {/* 视图切换：日 / 周 / 月 + 两个"就地改这张表"的动作（显示设置 / 分享） */}
+      {/* 视图切换：日 / 周 / 月 + 三个"就地改这张表"的动作（导出 / 显示设置 / 分享） */}
       <div className="sch-toolbar">
         <div className="filter-tabs">
           {MODE_TABS.map((t) => (
@@ -441,6 +420,20 @@ export default function ScheduleView({
             </button>
           ))}
         </div>
+        {/* 导出到系统日历：把整学期课表写成 .ics。
+            从顶部挪到工具栏 —— 它处理的对象就是"当前这张表"，与显示、分享同一类。
+            只在有课时才出现：空课表导出会得到一个空文件，用户会以为功能坏了。 */}
+        {uniqueCourses > 0 && (
+          <button
+            className="topbar-btn"
+            onClick={handleExport}
+            disabled={exporting}
+            aria-label="导出到系统日历"
+            title="导出到系统日历"
+          >
+            {exporting ? <IconRefresh size={20} className="icon-spin" /> : <IconCalendar size={20} />}
+          </button>
+        )}
         <button
           /* 有任意一项非默认显示设置时给个角标式高亮 —— 否则用户改了紧凑视图后想不起在哪改的。
              逐项列举会漏（P1 新增了 5 个字段），所以直接和默认值整体比对。 */
@@ -643,6 +636,45 @@ export default function ScheduleView({
         <p style={{ margin: 0, color: 'var(--text-2)', fontSize: 13, lineHeight: 1.7 }}>
           删除后无法恢复，该课程的所有上课安排都会从课表移除；挂在它名下的任务会保留，但变为「无课程」。
         </p>
+      </Modal>
+
+      {/* 顶部「更多」抽屉（2026-12-02）：用底部弹层而不是下拉菜单 ——
+          Android WebView 里贴边定位的下拉菜单很容易跑偏，而项目已有
+          ScheduleDisplaySheet / ShareScheduleSheet 两套抽屉，交互与观感一致。
+          这里放的是「一学期改一次 / 一次」的配置动作，不是当前视图的操作。 */}
+      <Modal open={moreOpen} title="更多" onClose={() => setMoreOpen(false)}>
+        <div className="set-list">
+          <button
+            type="button"
+            className="set-row btn-row"
+            onClick={() => {
+              setMoreOpen(false)
+              onOpenSettings()
+            }}
+          >
+            <span className="set-row-ico"><IconGear size={18} /></span>
+            <span className="set-row-main">
+              <span className="set-row-title">学期设置</span>
+              <span className="set-row-sub">开学日、总周数与当前学期</span>
+            </span>
+            <IconChevronRight size={18} />
+          </button>
+          <button
+            type="button"
+            className="set-row btn-row"
+            onClick={() => {
+              setMoreOpen(false)
+              openMisImport()
+            }}
+          >
+            <span className="set-row-ico"><IconBook size={18} /></span>
+            <span className="set-row-main">
+              <span className="set-row-title">导入课表</span>
+              <span className="set-row-sub">从智慧课程平台 / 本科教务一键导入本学期课表</span>
+            </span>
+            <IconChevronRight size={18} />
+          </button>
+        </div>
       </Modal>
 
       {/* 课表显示（图2）：改完立刻反映到上面那张表，所以就地弹层而不是跳设置页 */}

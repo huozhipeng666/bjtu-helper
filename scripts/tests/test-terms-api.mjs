@@ -217,7 +217,7 @@ if (legacySeeded) {
   await req('PUT', `/terms/${encodeURIComponent(termA)}/current`, undefined)
   check('迁移前已切回旧学期（模拟线上只有 1 个学期的状态）', (await req('GET', '/settings')).currentTermId === termA)
 
-  const r = spawnSync('npx', ['tsx', 'scripts/migrate-terms.mts', `--db=${dbPath}`, '--no-backup'], {
+  const r = spawnSync('npx', ['tsx', 'scripts/ops/migrate-terms.mts', `--db=${dbPath}`, '--no-backup'], {
     encoding: 'utf8',
     shell: process.platform === 'win32'
   })

@@ -17,27 +17,29 @@ export function Skel({ w, h, r, style }: SkelProps) {
   )
 }
 
-/** 首页：问候 + 大数字 + 统计三格 + 下一节课卡 */
+/**
+ * 首页骨架（2026-12-02 三段式改版后重画）
+ *
+ * 骨架屏的唯一价值是「形状对得上」：数据到达时内容直接顶替，布局不跳。
+ * 旧骨架画的是问候 + 40px 大数字 + 三张统计卡，与新版（此刻卡 / 议程 / 本周概览）
+ * 完全不同的结构；沿用旧形状会在加载完成的一瞬间明显跳一下。
+ */
 export function HomeSkeleton() {
   return (
     <div>
-      <Skel w={96} h={15} r={7} style={{ margin: '14px 2px 12px' }} />
-      <Skel w={'68%'} h={32} r={10} style={{ margin: '0 2px 12px' }} />
-      <Skel w={210} h={13} r={7} style={{ margin: '0 2px 20px' }} />
-      <div className="stats-row">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="stat-card">
-            <Skel w={44} h={11} r={6} style={{ marginBottom: 10 }} />
-            <Skel w={28} h={22} r={6} />
-          </div>
-        ))}
+      {/* 标题行：问候语 + 教学周 + 日期 */}
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '14px 2px 14px' }}>
+        <Skel w={78} h={20} r={8} />
+        <Skel w={92} h={12} r={6} />
       </div>
-      <div className="card">
-        <Skel w={'40%'} h={12} r={6} style={{ marginBottom: 12 }} />
-        <Skel w={'55%'} h={19} r={8} style={{ marginBottom: 14 }} />
-        <Skel w={'82%'} h={13} r={7} style={{ marginBottom: 9 }} />
-        <Skel w={'62%'} h={13} r={7} />
-      </div>
+      {/* 此刻卡 */}
+      <Skel w={'100%'} h={132} r={18} style={{ display: 'block', marginBottom: 14 }} />
+      {/* 接下来：段标题 + 5 行议程 */}
+      <Skel w={52} h={12} r={6} style={{ display: 'block', margin: '0 2px 8px' }} />
+      <Skel w={'100%'} h={214} r={18} style={{ display: 'block', marginBottom: 14 }} />
+      {/* 本周概览 */}
+      <Skel w={40} h={12} r={6} style={{ display: 'block', margin: '0 2px 8px' }} />
+      <Skel w={'100%'} h={74} r={18} style={{ display: 'block' }} />
     </div>
   )
 }

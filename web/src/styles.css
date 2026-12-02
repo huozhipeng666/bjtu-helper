@@ -392,6 +392,42 @@ button {
   flex-shrink: 0;
 }
 
+/* 头像容器（2026-12-02 改版）：未读角标要贴在**头像**右上角，而 .brand 是整个
+   「头像 + 昵称」按钮 —— 以它为定位上下文的话，角标会跑到昵称右侧，
+   看起来像挂在文字上。所以给头像单独包一层定位容器。 */
+.brand .brand-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* 顶栏未读角标：从底栏「我的」迁移而来（底栏第 4 格换成了「应用」）。
+   尺寸刻意比底栏的 .nav-dot 略大一档（16px / 字号 10px）：头像是 34px 的圆角方块，
+   15px 的角标压在它上面会显得太小、读不清两位数。 */
+.brand-badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--accent-contrast);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  letter-spacing: -0.2px;
+  /* 用页面底色描一圈：深色主题下头像本身可能很暗，没有这圈描边红点会糊进头像里 */
+  box-shadow: 0 0 0 2px var(--bg);
+  pointer-events: none;
+  /* 与底栏角标同一段入场动画（keyframes 在文件后段，全局可见）：
+     React 用 key={unread} 让它重挂载，数字一变就重播一次"来消息了"。 */
+  animation: navDotIn 0.42s var(--ease-spring) both;
+  transform-origin: 50% 50%;
+}
+
 .brand .brand-text {
   display: flex;
   flex-direction: column;
@@ -988,11 +1024,16 @@ html[data-scrolling] .glass-nav {
   background: var(--card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
-  padding: 18px;
+  /* 2026-12-02 视觉统一：移动端 18 → 16px。手机上一屏要塞三块内容，
+     每张卡少 4px 内边距，纵向能多出十几像素；桌面端空间充裕，
+     由 --card-pad 在 ≥900px 的媒体查询里回到 18px（见文件后段）。
+     用变量而不是两处写死 padding：卡片变体（.glance-card 等）自己声明 padding，
+     仍按 CSS 优先级覆盖这一条，不会被这里的改动误伤。 */
+  padding: var(--card-pad, 16px);
 }
 
 .card + .card {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 /* ---------- 说明性提示文案（设置页等表单区通用） ---------- */
@@ -1138,12 +1179,16 @@ html[data-scrolling] .glass-nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 26px 2px 14px;
+  /* 2026-12-02 视觉统一：上间距 26 → 20。区块标题是"分隔"不是"新章节"，
+     26px 在手机上会让两屏之间出现一条明显断层。 */
+  margin: 20px 2px 12px;
 }
 
 .section-head h2 {
-  font-size: 17px;
-  font-weight: 800;
+  /* 17/800 → 16/700：与新的 .home-eyebrow、DDL 页的小标题拉近一档，
+     整页只有一处超大标题（页标题），区块标题不再抢戏。 */
+  font-size: 16px;
+  font-weight: 700;
   margin: 0;
   letter-spacing: -0.2px;
 }
@@ -1158,6 +1203,348 @@ html[data-scrolling] .glass-nav {
 }
 
 /* ============ 本周首页 ============ */
+
+/* ------------------------------------------------------------
+   2026-12-02 · 首页三段式（此刻 / 接下来 / 本周）
+   旧规则（.greet / .big-count / .stats-row / .timeline-day /
+   .preview-card / .recap-card）先保留不删：它们可能被其他页面或
+   正在灰度的旧包引用，等 D 模块统一做死代码扫描时再判断。
+   ------------------------------------------------------------ */
+
+.home-page {
+  padding-bottom: 4px;
+}
+
+/* 问候语 + 教学周 + 日期压成一行。旧版是三段（问候 / 40px 大数字 / 周次副标题），
+   占掉首屏 110px，而信息量只有"现在几点、第几周、今天几号"。 */
+.home-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 12px 2px 14px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.home-greet {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: var(--text);
+}
+.home-sep {
+  color: var(--text-4);
+}
+.home-week {
+  font-weight: 600;
+}
+.home-date {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 每一段的容器：统一间距，避免像旧版那样靠各卡片自带的 margin 拼出来。
+   14px 与 .card + .card 的间距同档，视觉上是同一个节奏。 */
+.home-section {
+  margin-bottom: 14px;
+}
+
+/* 段标题（此刻 / 接下来 / 本周）：小、灰、粗，不抢内容的注意力。
+   它承担的是"这三块各回答一个问题"的分区职责，不是页面标题。 */
+.home-eyebrow {
+  margin: 0 2px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--text-3);
+}
+
+/* ---------------- 此刻卡 ---------------- */
+
+.now-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  /* button 不继承字体，不写这行会退回 13px 的系统 UI 字体，和卡片里其他文字不一致 */
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.now-card:active {
+  opacity: 0.86;
+}
+/* 正在上的课给一层极淡的强调底：不是发光，只是比普通卡亮一档，
+   让"我正在上课"在扫一眼时就能和"下一节还有 3 小时"区分开。 */
+.now-card.now-ongoing {
+  background: linear-gradient(180deg, var(--accent-soft), var(--card) 62%);
+}
+
+.now-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.now-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent-2);
+}
+.now-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.now-when {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.now-title {
+  margin: 8px 0 6px;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  line-height: 1.25;
+}
+.now-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.now-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.now-count {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.now-count b {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--accent-2);
+  font-variant-numeric: tabular-nums;
+}
+.now-progress {
+  margin-top: 8px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-3);
+  overflow: hidden;
+}
+.now-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  /* 30 秒才更新一次，过渡是"数字变了、条跟着挪一格"，不做逐帧动画 */
+  transition: width 0.45s ease;
+}
+.now-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.now-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* ---------------- 接下来（议程） ---------------- */
+
+.agenda-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 2px 8px;
+}
+.agenda-head .home-eyebrow {
+  margin: 0;
+}
+.agenda-filters {
+  display: flex;
+  gap: 6px;
+}
+.agenda-chip {
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--bg-3);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.agenda-chip.active {
+  background: var(--accent-weak);
+  border-color: var(--accent-weak);
+  color: var(--accent-2);
+}
+
+/* 行内边距由 .agenda-list 统一给，行本身只负责分隔线与触达高度 */
+.agenda-list {
+  padding: 4px 14px;
+}
+.agenda-row {
+  display: grid;
+  /* 时间列固定宽：不固定的话「已逾期 12 天」会把标题挤走，
+     而这一列是扫读时最先看的东西，宽度必须稳定。 */
+  grid-template-columns: 76px 16px 1fr 14px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  /* 44px 是触达下限（iOS HIG / Material 都取这个量级），议程行是主要点击目标 */
+  min-height: 44px;
+  padding: 7px 0;
+  border: none;
+  border-top: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.agenda-row:first-child {
+  border-top: none;
+}
+.agenda-row:active {
+  opacity: 0.7;
+}
+.agenda-when {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.agenda-row.overdue .agenda-when {
+  color: var(--danger);
+  font-weight: 700;
+}
+.agenda-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-3);
+}
+/* 课程用的 3px 竖条：不要更粗 —— 它只是"这是哪门课"的色标，
+   粗了会和标题抢注意力（与课表页的课程色条同宽）。 */
+.agenda-bar {
+  width: 3px;
+  height: 20px;
+  border-radius: 2px;
+}
+.agenda-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.agenda-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agenda-sub {
+  font-size: 11.5px;
+  color: var(--text-3);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agenda-tag {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--accent-weak);
+  color: var(--accent-2);
+  font-size: 10px;
+  font-weight: 700;
+}
+/* 考试当天的「今天」用警示色而不是强调色：它意味着"今天有一场考试"，
+   与"正在上"（正在发生）是两种不同的紧迫度。 */
+.agenda-tag.exam {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.agenda-go {
+  color: var(--text-4);
+}
+.agenda-more {
+  width: 100%;
+  padding: 10px 0 6px;
+  border: none;
+  background: none;
+  color: var(--accent-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.agenda-empty-title {
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ---------------- 本周概览 ---------------- */
+
+.glance-card {
+  padding: 14px 16px;
+}
+.glance-nums {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+}
+.glance-item {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.glance-item b {
+  font-size: 19px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.glance-item span {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.glance-item.danger b {
+  color: var(--danger);
+}
+.glance-track {
+  margin-top: 10px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg-3);
+  overflow: hidden;
+}
+.glance-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.45s ease;
+}
 
 .greet {
   color: var(--text-2);
@@ -1778,6 +2165,57 @@ html[data-scrolling] .glass-nav {
   margin: 0 2px 12px;
 }
 
+/* ---- 2026-12-02 · DDL 页首屏收敛 ---- */
+
+/* 标题块：左边「DDL + 条数」，右边两个动作。
+   align-items: flex-start 而不是 center —— 标题块有 22px 字号 + 12px 计数两行，
+   按钮只有 32px，居中对齐会让按钮浮在计数行旁边，看起来像没对齐。 */
+.ddl-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ddl-head-main {
+  min-width: 0;
+}
+/* 条数：退成标题下的一行小灰字。原来它独占一行（「N 条 · 按截止时间排列」），
+   而"按截止时间排列"是列表本来的行为，没有必要天天解释。 */
+.ddl-count-sub {
+  margin: 2px 2px 0;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.ddl-count-sub em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+/* 横向滚动的 chips 两侧渐隐。
+   为什么用 mask 而不是叠两个渐变块：渐变块要 pointer-events:none 才不会挡住滑动，
+   而且颜色会绑死页面底色；mask 只作用于子元素的可见度，深浅两套主题都不用额外维护。 */
+.chips-fade {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+}
+
+/* 纯图标按钮：.btn 默认是文字按钮（左右 16px 内边距），
+   只放一个图标时会变成一块"空格子"。这里收成正方形。 */
+.btn.btn-icon {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  gap: 0;
+}
+.btn.btn-icon.btn-sm {
+  /* 32 → 34：与「添加任务」（btn-sm 实测 ≈34px 高）等高，
+     否则一行里两个按钮会差 2px，看起来像没对齐。 */
+  width: 34px;
+  height: 34px;
+}
+
 .filter-tabs {
   display: flex;
   gap: 8px;
@@ -1848,6 +2286,9 @@ html[data-scrolling] .glass-nav {
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-sm);
   padding: 13px 14px;
+  /* 触达下限：任务行是 DDL 页最常点的地方（勾选、进详情、右滑删除），
+     单行任务原本只有 ~40px 高，手指容易点偏到相邻行。 */
+  min-height: 44px;
   margin-bottom: 10px;
   transition: background var(--dur-2);
 }
@@ -4098,6 +4539,11 @@ html[data-kb-open='1'] .modal {
 @media (min-width: 900px) {
   .content {
     padding: 6px 28px calc(104px + var(--safe-bottom));
+  }
+  /* 卡片内边距回到 18px：桌面端一屏能放下的内容远多于手机，
+     收紧留白只会让卡片显得空。移动端的 16px 见 .card 的注释。 */
+  :root {
+    --card-pad: 18px;
   }
   /* 内容区更宽时，让主卡片略大、字号保持，视觉不空不挤 */
   .glass-nav {
@@ -6536,6 +6982,45 @@ a.pv-entry {
   border-bottom: none;
 }
 
+/* 「更多」抽屉里的可点行（2026-12-02）：把 <button> 还原成行的样子。
+   button 默认带边框、底色、居中文字，不重置的话抽屉里会出现两个"按钮块"，
+   与设置页那些"行"完全不是一套语言。 */
+.set-row.btn-row {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.set-row.btn-row:last-child {
+  border-bottom: none;
+}
+.set-row.btn-row:active {
+  opacity: 0.72;
+}
+/* 抽屉里的行是 <button>，内部只能用 span（div 不属于 button 的合法内容模型）。
+   .set-row-title / .set-row-sub 在别处都是 <div>（天然块级），
+   这里必须显式改成块级，否则标题和说明会挤在同一行。 */
+.set-row.btn-row .set-row-main > span {
+  display: block;
+}
+/* 行首的小图标底：与「我的」页 .pv-entry-ico 同一档尺寸，但更小一号，
+   因为抽屉里的行比个人中心的入口行矮 */
+.set-row-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--bg-3);
+  color: var(--text-2);
+}
+
 .set-row-main {
   flex: 1;
   min-width: 0;
@@ -8061,6 +8546,85 @@ html[data-sch-font='lg'] .wg-block .wg-block-credit {
      position:relative 只用于内部小角标、参照物就是它自己，不受影响。 */
   container-type: inline-size;
   container-name: apps-view;
+}
+
+/* ---- 个人中心入口卡（2026-12-02） ----
+   应用页顶部的第一块内容。视觉上刻意与下方磁贴区分：
+   它是"账号"，用整宽横卡 + 头像；磁贴是"功能"，用网格 + 小图标。
+   ⚠️ 不要给它加 position: fixed/absolute —— .apps-view 是容器查询容器，
+   会成为 fixed 子元素的包含块（见上方注释），表现是滚动时卡片跟着乱跑。 */
+.profile-entry-card {
+  display: grid;
+  grid-template-columns: 44px 1fr auto 14px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 8px 0 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-entry-card:active {
+  opacity: 0.86;
+}
+.pec-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: var(--bg-3);
+  display: block;
+}
+.pec-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--accent), var(--accent-grad-end));
+  color: var(--accent-contrast);
+  font-size: 17px;
+  font-weight: 900;
+}
+.pec-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pec-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pec-role {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+/* 未读数：与顶栏头像角标同一套红底白字，只是这里是"数字 + 背景"而不是压在头像上，
+   所以不需要 2px 描边。 */
+.pec-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--accent-contrast);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.pec-go {
+  color: var(--text-4);
 }
 
 /* ---- 搜索框 ---- */
@@ -10016,8 +10580,11 @@ html[data-sch-font='lg'] .wg-block .wg-block-credit {
   /* 角标弹入直接取消：它只有 15px，降级成 0.01ms 的缩放在视觉上等同"闪一下"，
      不如干脆不播，红点直接就位。
      水珠本身的弹簧由 NavBar 在 JS 侧判断 matchMedia 后直接落位，
-     CSS 这条只管住纯 CSS 的角标动画。 */
-  .nav-dot {
+     CSS 这条只管住纯 CSS 的角标动画。
+     顶栏头像上的 .brand-badge 用同一段 navDotIn，也要一起降级 ——
+     否则「减少动态效果」只对底栏生效、对顶栏不生效，同一个红点在两处表现不一致。 */
+  .nav-dot,
+  .brand-badge {
     animation: none !important;
   }
 }

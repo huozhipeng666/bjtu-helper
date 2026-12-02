@@ -19,7 +19,7 @@ import { ScheduleSkeleton, TaskListSkeleton, HomeSkeleton } from './components/S
 import { useBackStep, armRootBackGuard, useEdgeSwipeBack, consumeInternalPop } from './lib/back'
 import { applyAccent, applyTheme, storeAccent, storeTheme, watchSystemTheme, readStoredTheme, DEFAULT_ACCENT } from './lib/theme'
 import { initialOf } from './lib/avatar'
-import { IconHome, IconList, IconSchedule, IconUser } from './icons'
+import { IconGrid, IconHome, IconList, IconSchedule } from './icons'
 import { useOnlineStatus, useOfflineCapable, onServiceWorkerUpdate } from './lib/pwa'
 import { BOOT_REASSURANCE, bootFailureMessage, decideBootFailure, statusOf, withTransientRetry } from './lib/authRecovery'
 import { findEntry } from './lib/appRegistry'
@@ -59,17 +59,17 @@ const AdminView = lazy(() => import('./pages/AdminView'))
 const SettingsView = lazy(() => import('./pages/SettingsView'))
 const ShareView = lazy(() => import('./pages/ShareView'))
 const CoupleView = lazy(() => import('./pages/CoupleView'))
-const AppsView = lazy(() => import('./pages/AppsView'))
 const AppEntryHost = lazy(() => import('./components/AppEntryHost'))
 const PhotoReviewModal = lazy(() => import('./components/PhotoReviewModal'))
 
-/* ---------------- 首屏只留「本周」，其余三个常驻 tab 也按需加载 ----------------
+/* ---------------- 首屏只留「首页」，其余三个常驻 tab 也按需加载 ----------------
  *
  * 为什么连底栏 tab 也要拆：底栏 4 个 tab 只是"入口常驻"，不代表"代码必须常驻"。
  * 实测（esbuild metafile）首屏 chunk 里 ScheduleView 13.7KB、DDLView 8.5KB、
  * ProfileView 18.3KB 的压缩前代码，加上它们专属的依赖（WeekGrid / MonthView /
  * CourseMisImport / ExamMisImport / FeedbackForm / MessageCenter …）合计约 90KB。
  * 而启动后**只会渲染其中一个 tab**，另外三个是纯下载 + 解析 + 执行开销。
+ * 「应用」目录同样拆出来（AppsView 是纯静态目录，但带着 16 个磁贴图标与搜索逻辑）。
  *
  * ⚠️ 代价是切 tab 时会有一次几百毫秒的 chunk 拉取。因此配合两件事缓解：
  *   1. `idlePrefetch()` —— 首屏画完后在浏览器空闲时把这些 chunk 预热进 HTTP 缓存，
@@ -78,6 +78,9 @@ const PhotoReviewModal = lazy(() => import('./components/PhotoReviewModal'))
  * 语义上这仍是 SPA 的懒路由，只是把"必须等"换成了"先看见、后填充"。 */
 const ScheduleView = lazy(() => import('./pages/ScheduleView'))
 const DDLView = lazy(() => import('./pages/DDLView'))
+const AppsView = lazy(() => import('./pages/AppsView'))
+/* 个人中心：本轮从"底栏 tab"降级为"应用页之上的覆盖层"，但**仍然按需加载** ——
+   绝大多数会话从头到尾都不会打开它，没有理由让它进首屏 chunk。 */
 const ProfileView = lazy(() => import('./pages/ProfileView'))
 
 /* 浮层与表单：全部只在用户触发时才需要，没有理由进首屏。
@@ -137,33 +140,54 @@ function Page({ title, children, fallback }: { title?: string; children: React.R
   )
 }
 
-type Tab = 'week' | 'schedule' | 'ddl' | 'profile'
+/* ---------------- 底栏四个目的地（2026-12-02 UI 改版） ----------------
+ *
+ * 改版前：本周 / 课表 / DDL / 我的
+ * 改版后：首页 / 课表 / DDL / 应用
+ *
+ * 三个层级被重新划定：
+ *   · 底栏  = 每天都要用的四个动作（首页回答"我现在该干什么"）
+ *   · 应用  = 低频入口的索引（作业 / 成绩 / 校园卡 / 空闲课表…）
+ *   · 个人中心 = 账号事务的**覆盖层**（不再是目的地 tab，与设置页同级）
+ *
+ * ⚠️ 不保留 `week` 作为内部别名：hash 写 `#/home`、代码里判断 `week` 的
+ * 双口径会让下一个改这块的人必然踩坑。旧书签由 parseTabHash 显式迁移。 */
+type Tab = 'home' | 'schedule' | 'ddl' | 'apps'
 
 /** 底栏从左到右的顺序。页面切换动画靠它判断"往左切还是往右切"，
  *  必须与 navItems 里的顺序保持一致（两者都只增不减地挂在底栏上）。 */
-const TAB_ORDER: Tab[] = ['week', 'schedule', 'ddl', 'profile']
+const TAB_ORDER: Tab[] = ['home', 'schedule', 'ddl', 'apps']
 
 /* ---------------- hash 深度链接（评审 C8 / 功能 F6，2026-10-23） ----------------
- * URL 形态：`#/week` `#/schedule` `#/ddl` `#/profile`、应用目录 `#/apps`、
- * 具体应用 `#/apps/<entryId>`。带来的能力：刷新不丢页面、可分享"第 8 周课表"
+ * URL 形态：`#/home` `#/schedule` `#/ddl` `#/apps`、具体应用 `#/apps/<entryId>`、
+ * 个人中心覆盖层 `#/profile`。带来的能力：刷新不丢页面、可分享"第 8 周课表"
  * 这类入口、系统返回键/浏览器后退可以回到上一个 tab。
  * 设置/管理/空闲课表/情侣课表这些**一次性全屏层**不进 hash（打开时 hash 落回底层
- * tab）—— 它们是覆盖态不是目的地，塞进 URL 会让分享出去的链接落在层内空白页。 */
-const HASH_TABS: readonly Tab[] = ['week', 'schedule', 'ddl', 'profile']
+ * tab）—— 它们是覆盖态不是目的地，塞进 URL 会让分享出去的链接落在层内空白页。
+ * 个人中心是例外：它虽然是覆盖层，但旧版曾是 tab（`#/profile` 已被大量收藏），
+ * 且"打开账号页"本身是可分享的意图，所以保留该 hash 并映射到 应用页 + 覆盖层。 */
+const HASH_TABS: readonly Tab[] = ['home', 'schedule', 'ddl', 'apps']
 
-function parseTabHash(): { tab: Tab; showApps: boolean; appPage: string | null } {
+function parseTabHash(): { tab: Tab; appPage: string | null; profile: boolean } {
   const h = window.location.hash.replace(/^#\/?/, '')
-  if (!h) return { tab: 'week', showApps: false, appPage: null }
+  if (!h) return { tab: 'home', appPage: null, profile: false }
   const [head, sub] = h.split('/')
-  if ((HASH_TABS as readonly string[]).includes(head)) {
-    return { tab: head as Tab, showApps: false, appPage: null }
-  }
+  /* 旧书签兼容 ①：改版前首页是第 1 个 tab，hash 写的是 `#/week`。
+     不映射的话它会落到最后的兜底分支 —— 结果虽然也是 home，但那是"碰巧对"，
+     一旦兜底策略变化（比如将来加引导页）就会静默走错。 */
+  if (head === 'week') return { tab: 'home', appPage: null, profile: false }
+  /* 旧书签兼容 ②：个人中心曾经是 tab，现在降级为应用页之上的覆盖层。
+     只映射 hash、不改 URL 形态 —— 用户收藏的链接仍然能直接落到那一屏。 */
+  if (head === 'profile') return { tab: 'apps', appPage: null, profile: true }
   if (head === 'apps') {
     /* entryId 需要是注册过的应用，防随机串落进兜底分支 */
     const entry = sub && findEntry(sub) ? sub : null
-    return { tab: 'week', showApps: true, appPage: entry }
+    return { tab: 'apps', appPage: entry, profile: false }
   }
-  return { tab: 'week', showApps: false, appPage: null }
+  if ((HASH_TABS as readonly string[]).includes(head)) {
+    return { tab: head as Tab, appPage: null, profile: false }
+  }
+  return { tab: 'home', appPage: null, profile: false }
 }
 
 /**
@@ -220,19 +244,12 @@ function claimToast(r: { courses: number; tasks: number; exams: number }): strin
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [booted, setBooted] = useState(false)
-  /* 评审 C8：初始 tab / 应用子页从 URL hash 恢复 —— 刷新不再恒落回「本周」，
+  /* 评审 C8：初始 tab / 应用子页 / 个人中心覆盖层从 URL hash 恢复 —— 刷新不再恒落回首页，
      分享 #/apps/mailbox 这类链接能直达。 */
   const [tab, setTab] = useState<Tab>(() => parseTabHash().tab)
-  /**
-   * 上一次的 tab 在底栏里的序号，用来判断"往左切还是往右切"。
-   * 只给页面切换动画挑方向用（见 .anim-content 的 data-nav-dir），
-   * 不参与任何业务逻辑，所以用 ref 而不是 state —— 换 tab 本身已经会触发重渲染。
-   */
-  /**
-   * 上一次的 tab 在底栏里的序号，用来判断"往左切还是往右切、跳了几格"。
-   * 只给页面切换动画挑方向用（见 .anim-content 的 data-nav-dir / --nav-shift），
-   * 不参与任何业务逻辑，所以用 ref 而不是 state —— 换 tab 本身已经会触发重渲染。
-   */
+  /** 上一次的 tab 在底栏里的序号，用来判断"往左切还是往右切、跳了几格"。
+   *  只给页面切换动画挑方向用（见 .anim-content 的 data-nav-dir / --nav-shift），
+   *  不参与任何业务逻辑，所以用 ref 而不是 state —— 换 tab 本身已经会触发重渲染。 */
   const prevTabIdxRef = useRef(TAB_ORDER.indexOf(parseTabHash().tab))
   /**
    * 入场动画的方向与位移量，一次算完（两件事都依赖"和上一格差了几步"，
@@ -242,7 +259,7 @@ export default function App() {
    * 那时 .anim-content 的入场动画已经开始播了，挂上去的属性也赶不上。
    *
    * 位移量随"跳了几格"变大：1 格 18px、2 格 24px、3 格 30px。
-   * 和底栏那颗水珠同一个道理 —— 从「本周」直接点到「我的」，
+   * 和底栏那颗水珠同一个道理 —— 从「首页」直接点到「应用」，
    * 水珠是横穿三格甩过去的，内容如果只挪 18px 就接不上那个动势。
    * 上限 30px：再大页面就像在"整屏滑动"，而这里只是换 tab，不是分页器。
    */
@@ -258,24 +275,31 @@ export default function App() {
   /** 管理员后台：入口在个人中心（底栏保持 4 个常用 tab） */
   const [showAdmin, setShowAdmin] = useState(false)
   /**
-   * 空闲课表 / 情侣课表：两个全屏子页，入口在「我的」与课表页。
-   * 为什么不给它们各加一个底栏 tab：底栏四个 tab 是"每天都要用"的功能，
-   * 而这两个是**低频协作型**功能（一学期用几次），挤掉一个常用 tab 不划算。
+   * 空闲课表 / 情侣课表：两个全屏子页。
+   * 改版目标是把它们迁进应用目录（模块 C），个人中心的「时间协作」分组随之删除；
+   * 在迁移完成前，个人中心与课表页的入口仍然有效 —— 本轮（A）只改壳体，不动它们。
    */
   const [showShare, setShowShare] = useState(false)
   const [showCouple, setShowCouple] = useState(false)
   /**
-   * 「应用」目录页：同样是一个全屏子页。
-   * 为什么不用底栏第 5 个 tab：底栏四个位置留给"每天都要用"的功能
-   * （本周 / 课表 / DDL / 我的），「应用」是**功能索引**、低频，塞进底栏
-   * 会挤掉一个常用入口。入口在「我的」页，与「时间协作」同一处理方式。
+   * 个人中心覆盖层（2026-12-02 改版）。
+   *
+   * 它从"底栏第 4 个 tab"降级为**账号事务的覆盖层**，与设置页、管理后台同级：
+   * 打开时隐藏底栏、压一条历史，返回键先关它。入口有两个 ——
+   * 应用页顶部的个人中心卡片、以及顶栏头像。
+   *
+   * 为什么不是 tab：底栏四个位置要留给每天都会用的动作，而"改昵称 / 看消息 /
+   * 调主题"是一周几次的事务；把它留在底栏等于永久占掉一个高频入口（本轮让给了「应用」）。
    */
-  const [showApps, setShowApps] = useState<boolean>(() => parseTabHash().showApps)
+  const [showProfile, setShowProfile] = useState<boolean>(() => parseTabHash().profile)
   /**
    * 从「应用」目录进入的具体应用子页（null = 停在目录页）。
    * 为什么不给每个应用建一个 `showXxx` 布尔量：应用会持续增加，
    * 每加一个就要在 App 里加一个 state + 一个渲染分支，很快就失控。
    * 用一个联合类型字符串收敛，新增应用只改这里和下面那处 switch。
+   *
+   * 与改版前的关键差异：应用子页现在是 **tab 内的二级页**（底栏保持显示），
+   * 不再是全屏覆盖层 —— 进到某个应用后仍然可以直接切到课表或 DDL。
    */
   const [appPage, setAppPage] = useState<string | null>(() => parseTabHash().appPage)
   /**
@@ -557,32 +581,51 @@ export default function App() {
     return () => window.removeEventListener('bjtu:session-expired', onSessionExpired)
   }, [])
 
-  /* 评审 C8：hash ↔ {tab, appPage} 单向写同步（replaceState，不压历史条目）。
+  /* 评审 C8：hash ↔ {tab, appPage, profile} 单向写同步（replaceState，不压历史条目）。
      为什么不用 pushState：lib/back.ts 已经用 pushState/popstate 自管一套"应用内
      返回步骤"（弹层、应用子页的 Android 返回键），再往同一历史栈压 hash 条目会
      让两层机制互相吞返回键。所以 hash 只承担"刷新保持 + 可分享"，
      返回键语义完全交给 back.ts。外部导航（书签/别的 tab 切回来）用 hashchange
-     把 hash 读回状态，保证不出现"URL 是 A、页面是 B"。 */
+     把 hash 读回状态，保证不出现"URL 是 A、页面是 B"。
+
+     ⚠️ 判断顺序不能反：个人中心覆盖层压在「应用」之上，它开着时 URL 必须是
+     `#/profile` 而不是底下的 `#/apps`，否则刷新回来会看到目录页而不是用户
+     正在看的那一屏。 */
+  /* 当前状态"应该"对应的 hash，供 hashchange 在内部回退后校正 URL。
+     为什么需要：UI 主动关掉一层时（back.ts 的 useBackStep 清理）会 history.back()，
+     而浏览器回退到的那条历史条目携带的是**关闭前**的 URL。若这期间用户已经切走了
+     （典型：在应用子页里直接点底栏切到课表），那条 URL 就是过期的 ——
+     不校正就会出现「页面是课表、地址栏是 #/apps/mailbox」，刷新还回到旧页。 */
+  const desiredHashRef = useRef('#/home')
+
   useEffect(() => {
-    const h = showApps
-      ? appPage
-        ? `#/apps/${appPage}`
-        : '#/apps'
-      : `#/${tab}`
+    const h = showProfile
+      ? '#/profile'
+      : tab === 'apps'
+        ? appPage
+          ? `#/apps/${appPage}`
+          : '#/apps'
+        : `#/${tab}`
+    desiredHashRef.current = h
     if (window.location.hash !== h) history.replaceState(null, '', h)
-  }, [tab, showApps, appPage])
+  }, [tab, showProfile, appPage])
 
   useEffect(() => {
     const onHashChange = () => {
       /* 这次回退如果是 UI 关浮层自己造的（见 lib/back.ts 的 internalPopPending），
          它带回的 URL 是关浮层之前那一页，拿它重置状态会把用户刚点开的页面顶掉
-         （典型：消息通知点「校园邮箱」→ 又被切回个人中心）。跳过即可 ——
-         紧接着上面那个 effect 会把 hash 重新写成当前真实页面。 */
-      if (consumeInternalPop()) return
+         （典型：消息通知点「校园邮箱」→ 又被切回个人中心）。跳过状态同步，
+         但要把 URL 校正回当前状态对应的 hash（见 desiredHashRef 的注释）。 */
+      if (consumeInternalPop()) {
+        if (window.location.hash !== desiredHashRef.current) {
+          history.replaceState(null, '', desiredHashRef.current)
+        }
+        return
+      }
       const p = parseTabHash()
       setTab(p.tab)
-      setShowApps(p.showApps)
       setAppPage(p.appPage)
+      setShowProfile(p.profile)
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
@@ -707,7 +750,8 @@ export default function App() {
    * 自己去点 tab 了，预热的收益就浪费了。booted 之后立刻排一个 idle 任务，
    * 浏览器空闲（通常就是等数据的网络空窗）时开始下载，理论上不抢首屏带宽。
    *
-   * 只预热首屏会用到的那几个：ScheduleView / DDLView / ProfileView。
+   * 预热清单 = 底栏另外三格 + 个人中心覆盖层：ScheduleView / DDLView / AppsView / ProfileView。
+   * 个人中心虽然不是 tab 了，但它的入口（顶栏头像、应用页卡片）就在首屏，命中率不低。
    * 表单类（CourseForm 等）用户可能几十秒后才点，交给 HTTP 缓存按需拉；
    * 一次预热 90KB 已经会占掉 4G 两百多毫秒的带宽，不宜再多。 */
   useEffect(() => {
@@ -715,6 +759,7 @@ export default function App() {
     idlePrefetch([
       () => import('./pages/ScheduleView'),
       () => import('./pages/DDLView'),
+      () => import('./pages/AppsView'),
       () => import('./pages/ProfileView')
     ])
   }, [booted])
@@ -865,9 +910,9 @@ export default function App() {
     if (!u.onboarded) setShowOnboarding(true)
     applyUserAppearance(u)
     setLoginPrompt(null)
-    /* 有被登录打断的动作时**不要切到「本周」**：用户是在课表页点「课表导入」被拦下的，
+    /* 有被登录打断的动作时**不要切到「首页」**：用户是在课表页点「课表导入」被拦下的，
        把他扔回首页再自动弹导入框，上下文是断的。 */
-    if (!pendingAction) setTab('week')
+    if (!pendingAction) setTab('home')
     loadAppData()
 
     /* 之前不是游客（例如直接在登录页登录一个老账号）→ 没有可迁移的数据 */
@@ -981,15 +1026,33 @@ export default function App() {
   }
 
   /**
-   * 「应用」目录 → 具体应用：置 appPage，由下面的分支渲染。
+   * 「应用」目录 → 具体应用：置 appPage，由 tab 内的分支渲染。
    * （校园邮箱曾是「外链新标签打开」；2026-10-14 起改为站内只读客户端，
    *  在页面内完成 登录 → 回收箱列表 → 详情 → 附件。）
+   *
+   * ⚠️ 必须同时做三件事，少一件就会出现"点了没反应"：
+   *   1. setTab('apps') —— 「消息通知」顶部的校园邮箱行等入口不经过 AppsView，
+   *      当前可能停在首页/课表；
+   *   2. setAppPage(id) —— 决定渲染目录还是子页；
+   *   3. setShowProfile(false) —— 入口可能来自个人中心覆盖层（消息通知里的邮箱、
+   *      「全部应用」），覆盖层不关的话底下切了 tab 用户也看不见。
    */
   function openAppEntry(entry: { id: string }) {
-    /* 「消息通知」顶部的校园邮箱行也能直接跳邮箱，那条路不经过 AppsView，
-       showApps 还是 false —— 不一起置 true 的话 appPage 设了也没人渲染。 */
-    setShowApps(true)
+    setShowProfile(false)
+    setTab('apps')
     setAppPage(entry.id)
+  }
+
+  /**
+   * 打开个人中心覆盖层（顶栏头像 / 应用页的个人中心卡片）。
+   *
+   * 为什么顺带 setTab('apps')：个人中心是「应用」之上的覆盖层，
+   * 关掉它应当落回应用页，而不是莫名其妙回到用户几屏之前待着的 tab。
+   * 这也是旧 `#/profile` 链接映射的目标形态（见 parseTabHash）。
+   */
+  function openProfile() {
+    setTab('apps')
+    setShowProfile(true)
   }
 
   // 主题监听器句柄：仅「跟随系统」时需要常驻监听，切换或登出时回收
@@ -1076,6 +1139,10 @@ export default function App() {
     setAutoImport(null)
     setShowShare(false)
     setShowCouple(false)
+    /* 个人中心/应用子页也要一起收掉：它们显示的是**上一个账号**的昵称、头像、
+       未读消息与管理员入口。换人登录前留着，等于把前一个人的账号页摊在屏幕上。 */
+    setShowProfile(false)
+    setAppPage(null)
     dismissRecog() // 清理后台识别轮询与该用户留下的任务
 
     /* 登出后回到**游客态**而不是登录页：未登录本来就能用，
@@ -1086,7 +1153,7 @@ export default function App() {
       setToken(res.token)
       setUser(res.user)
       writeUserSnapshot(res.user)
-      setTab('week')
+      setTab('home')
     } catch {
       /* 拿不到游客账号 → user 保持 null，退回整页登录（见渲染分支） */
     }
@@ -1117,16 +1184,25 @@ export default function App() {
     setTaskInitial(null)
   }
 
+  /* ---------------- 底栏四个动作（2026-12-02 改版） ----------------
+   *
+   * 首页 / 课表 / DDL / 应用。
+   *
+   * · 「本周」改名为「首页」并沿用 IconHome：语义从"这一周的周报"变成
+   *   "此刻 + 接下来"（见 HomeView 的三段式）。
+   * · 「我的」换成「应用」：个人中心是账号事务，不是每天要点的动作；
+   *   而作业 / 成绩 / 校园卡 / 空闲课表这些入口需要一个稳定的索引页。
+   *
+   * ⚠️ 未读站内信角标**不再挂在这里**（原第 4 项带 badge: unread）。
+   *    它迁到了顶栏头像（.brand-badge）与应用页的个人中心卡片：
+   *    站内信是管理员回复与数据变动的唯一送达渠道，底栏没有「我的」之后，
+   *    如果不在头像上给信号，"主动提醒"就退化成"进设置才看得到"。
+   *    读完后立即消失的链路不变：MessageCenter → ProfileView → App.handleUnreadChanged。 */
   const navItems: { key: Tab; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { key: 'week', label: '本周', icon: <IconHome size={22} /> },
+    { key: 'home', label: '首页', icon: <IconHome size={22} /> },
     { key: 'schedule', label: '课表', icon: <IconSchedule size={22} /> },
     { key: 'ddl', label: 'DDL', icon: <IconList size={22} /> },
-    /* 论坛已整体下架（2026-10-01），第 4 个 tab 换成「我的」（个人中心全页）。
-       未读站内信角标挂在这里：站内信是管理员回复与数据变动的**唯一**送达渠道，
-       用户不进「我的」就看不到，所以要在底栏上先给出信号。
-       角标 = 服务端未读数，读完消息立刻消失（读完由 MessageCenter → ProfileView →
-       App 的 onUnreadChanged 链路强制重拉，见 handleUnreadChanged）。 */
-    { key: 'profile', label: '我的', icon: <IconUser size={22} />, badge: unread }
+    { key: 'apps', label: '应用', icon: <IconGrid size={22} /> }
   ]
 
   /** 结束新手指引：点「开始使用」与按返回键走同一条路径，避免跳过的人下次登录又被拦一次 */
@@ -1141,11 +1217,11 @@ export default function App() {
   }, [])
 
   /**
-   * 一键导入课表：新手指引第二步、本周页空课表引导卡、游客被拦下后补开，都走这里。
+   * 一键导入课表：新手指引第二步、首页空课表引导卡、游客被拦下后补开，都走这里。
    *
    * 为什么由 App 直接渲染 CourseMisImport，而不是切到课表页再发一次性信号：
    * 引导层（以及 Modal、UseBackStep 管理的浮层）关闭时会 `history.back()` 撤销自己压入的
-   * 历史条目，随之而来的 hashchange 会把 tab 从 schedule 重设回 week ——
+   * 历史条目，随之而来的 hashchange 会把 tab 从 schedule 重设回 home ——
    * 刚切过去的课表页当场被卸掉，用户看到的是"点了导入没有任何反应"。
    * 弹窗由 App 渲染就没有这个问题：它不依赖当前 tab，关掉引导也不影响它。
    */
@@ -1155,13 +1231,25 @@ export default function App() {
     setMisImportOpen(true)
   }
 
-  /* 移动端返回：按打开顺序逐层回退（管理/设置/新手指引），最上层不退出应用。
-     弹层类（Modal / 课程表单…）在各自组件内部注册；
-     个人中心的子页（消息 / 反馈…）由 ProfileView 内部注册，这里不管。 */
+  /* 移动端返回：按打开顺序逐层回退（管理/设置/个人中心/应用子页/新手指引），
+     最上层不退出应用。弹层类（Modal / 课程表单…）在各自组件内部注册；
+     个人中心的子页（消息 / 反馈…）由 ProfileView 内部注册，这里不管。
+
+     ⚠️ 注册顺序 = 压栈顺序的兜底。后注册的先出栈，所以这里把「更浅的一层」
+        写在前面：「应用子页」先于「个人中心」。两者同时打开时（进入某个应用后
+        点顶栏头像进个人中心），实际压栈顺序由打开时机决定，但声明顺序与
+        "个人中心 → 应用页"的回退方向一致，读代码的人不会看反。 */
   useBackStep(showAdmin, () => setShowAdmin(false))
   useBackStep(showSettings, () => setShowSettings(false))
   useBackStep(showShare, () => setShowShare(false))
   useBackStep(showCouple, () => setShowCouple(false))
+  /* 应用子页：返回键回目录，而不是直接回主界面 —— 与用户的空间感一致。
+     改造前这条**根本没有注册**（AppShell 的注释提到 useBackStep，实际没调用），
+     靠 App 层的根守卫兜底，表现为"按返回直接弹再按一次退出"。 */
+  useBackStep(tab === 'apps' && appPage !== null, () => setAppPage(null))
+  /* 个人中心覆盖层：漏掉这一条的后果不是"返回没反应"，而是**直接退出应用** ——
+     armRootBackGuard 会把它当成根层返回，弹出「再按一次退出」。 */
+  useBackStep(showProfile, () => setShowProfile(false))
   /* 新手指引是全屏浮层，不注册的话返回键会被最上层守卫吞掉 —— 用户既退不出也关不掉浮层，
      看起来就是"按返回没反应"。这里让返回等价于「开始使用」（跳过引导）。 */
   useBackStep(showOnboarding, () => void finishOnboarding())
@@ -1292,13 +1380,31 @@ export default function App() {
   return (
     <div className="app">
       <div className="topbar" ref={topbarRef}>
-        {/* 顶栏头像：点击直接切到「我的」tab（原来是弹层入口，个人中心改为全页后统一走 tab） */}
-        <button className="brand" onClick={() => setTab('profile')} aria-label="个人中心" title="个人中心">
-          {user.avatar ? (
-            <img className="brand-avatar" src={user.avatar} alt={user.nickname || user.username} />
-          ) : (
-            <span className="brand-avatar-fallback">{initialOf(user.nickname || user.username)}</span>
-          )}
+        {/* 顶栏头像 = 个人中心入口（2026-12-02 改版）。
+            个人中心从底栏 tab 降级为覆盖层后，这里是它最主要、也最容易找到的入口；
+            另一处在应用页顶部的个人中心卡片。
+            未读站内信角标跟着头像走：底栏不再有「我的」，头像角标是唯一的常驻信号。
+            aria-label 里带上未读数，读屏用户不靠视觉也能知道有几条。 */}
+        <button
+          className="brand"
+          onClick={openProfile}
+          aria-label={unread > 0 ? `个人中心（${unread} 条未读）` : '个人中心'}
+          title="个人中心"
+        >
+          <span className="brand-avatar-wrap">
+            {user.avatar ? (
+              <img className="brand-avatar" src={user.avatar} alt={user.nickname || user.username} />
+            ) : (
+              <span className="brand-avatar-fallback">{initialOf(user.nickname || user.username)}</span>
+            )}
+            {/* key 挂数字：未读数一变就重挂载，入场动画自动重播（与底栏角标同一手法）。
+                上限写 99+ 而不是 9+：头像是 34px，两位数仍放得下。 */}
+            {unread > 0 && (
+              <span className="brand-badge" aria-hidden="true" key={unread}>
+                {unread > 99 ? '99+' : unread}
+              </span>
+            )}
+          </span>
           <span className="brand-text">
             <span className="brand-name">
               {user.nickname || user.username}
@@ -1413,41 +1519,6 @@ export default function App() {
             />
           </Page>
         </div>
-      ) : showApps ? (
-        <div className="content anim-content" key="apps">
-          <Page title="应用页出了点问题">
-            {appPage ? (
-              /* 应用子页：返回键回目录，而不是直接回主界面 —— 与用户的空间感一致。 */
-              <AppEntryHost
-                entryId={appPage}
-                onBack={() => setAppPage(null)}
-                onToast={showToast}
-                refreshKey={refreshKey}
-                onMutated={handleMutated}
-                onOpenGradeEval={(grade: Grade) => setDetailSubject({ source: 'grade', grade })}
-              />
-            ) : (
-              <AppsView
-                onBack={() => setShowApps(false)}
-                isGuest={!!user?.isGuest}
-                onRequireLogin={() => {
-                  setPendingAction(null)
-                  setLoginPrompt({ reason: '登录后即可使用成绩、作业、课件等需要学校账号的功能。' })
-                }}
-                onOpen={(entry) => {
-                  /* 需要登录的功能：游客点按先引导登录（与课表导入、空闲课表同一策略）。
-                     真正的拦截在服务端 requireRealUser，这里只是引导。 */
-                  if (entry.needLogin && user?.isGuest) {
-                    setPendingAction(null)
-                    setLoginPrompt({ reason: `「${entry.title}」需要学校账号才能使用，登录后即可打开。` })
-                    return
-                  }
-                  openAppEntry(entry)
-                }}
-              />
-            )}
-          </Page>
-        </div>
       ) : showCouple ? (
         <div className="content anim-content" key="couple">
           <Page title="情侣课表页出了点问题">
@@ -1460,6 +1531,43 @@ export default function App() {
             />
           </Page>
         </div>
+      ) : showProfile ? (
+        /* 个人中心覆盖层（2026-12-02 改版）：从"底栏目的地"变成"账号事务的覆盖层"，
+           与设置页、管理后台同级 —— 打开时隐藏底栏、压一条历史，返回键先关它。
+
+           ⚠️ 渲染优先级必须排在 showShare / showCouple **之后**：
+           从个人中心点「空闲课表」「情侣课表」时，两个状态会同时为真，
+           只有让子页胜出才能真的打开；顺序反过来的表现是
+           「点了情侣课表，画面纹丝不动」——因为个人中心又把它盖住了。 */
+        <div className="content anim-content" key="profile">
+          <Page title="个人中心出了点问题">
+            <ProfileView
+              user={user}
+              onBack={() => setShowProfile(false)}
+              onSaved={handleProfileSaved}
+              onLogout={handleLogout}
+              onToast={showToast}
+              onOpenAdmin={() => setShowAdmin(true)}
+              onOpenCouplePlans={() => {
+                if (!requireLogin('couple')) return
+                setCoupleInitialTab('plan')
+                setShowCouple(true)
+              }}
+              /* 「全部应用」：先关覆盖层再切 tab。顺序反了会看到一帧空白 ——
+                 覆盖层还盖在上面，底下 tab 已经换掉了。 */
+              onOpenApps={() => {
+                setShowProfile(false)
+                setTab('apps')
+                setAppPage(null)
+              }}
+              onOpenMailbox={() => openAppEntry({ id: 'mailbox' })}
+              onUnreadChanged={handleUnreadChanged}
+              onRequireLogin={() => {
+                setLoginPrompt({ reason: '登录后课表、DDL、考试都会保存到你的账号，换设备也能看到。' })
+              }}
+            />
+          </Page>
+        </div>
       ) : (
         <div
           className="content anim-content"
@@ -1467,13 +1575,25 @@ export default function App() {
           data-nav-dir={navMotion.dir}
           style={{ '--nav-shift': `${navMotion.shift}px` } as React.CSSProperties}
         >
-          {/* fallback 按当前 tab 选骨架：这三个页面都是懒加载的，切过去时要等一次
-              chunk 下载。空白几百毫秒会被当成"点了没反应"，骨架屏则和内容同构。 */}
+          {/* fallback 按当前 tab 选骨架：四个 tab 都是懒加载的，切过去时要等一次
+              chunk 下载。空白几百毫秒会被当成"点了没反应"，骨架屏则和内容同构。
+              「应用」用默认的空块（PageFallback）：目录页没有数据请求、chunk 也小，
+              画一个与内容不同构的假骨架反而会闪一下。 */}
           <Page
             title="这一页出了点问题"
-            fallback={tab === 'schedule' ? <ScheduleSkeleton /> : tab === 'ddl' ? <TaskListSkeleton rows={5} /> : <HomeSkeleton />}
+            fallback={
+              tab === 'schedule' ? (
+                <ScheduleSkeleton />
+              ) : tab === 'ddl' ? (
+                <TaskListSkeleton rows={5} />
+              ) : tab === 'apps' ? (
+                <PageFallback />
+              ) : (
+                <HomeSkeleton />
+              )
+            }
           >
-          {tab === 'week' && (
+          {tab === 'home' && (
             <HomeView
               settings={settings}
               refreshKey={refreshKey}
@@ -1511,10 +1631,8 @@ export default function App() {
               /* 课表页自己的「课表导入」按钮也交给 App 层的同一个弹窗：
                  这里必须经过 requireLogin，游客会在登录完成后由 finishAuthFlow 补开。 */
               onOpenMisImport={() => startImportCourses()}
-              onOpenShareGroups={() => {
-                if (!requireLogin('share')) return
-                setShowShare(true)
-              }}
+              /* 「空闲课表」不再从这里进（2026-12-02）：它已迁入应用目录的「工具」分组，
+                 课表页顶部只保留一个「更多」。同一个功能三个入口正是本轮要清掉的重复。 */
               onToast={showToast}
             />
           )}
@@ -1530,44 +1648,75 @@ export default function App() {
               onRequireLogin={() => requireLogin('exam')}
             />
           )}
-          {tab === 'profile' && (
-            <ProfileView
-              user={user}
-              onSaved={handleProfileSaved}
-              onLogout={handleLogout}
-              onToast={showToast}
-              onOpenAdmin={() => setShowAdmin(true)}
-              onOpenShareGroups={() => {
-                if (!requireLogin('share')) return
-                setShowShare(true)
-              }}
-              onOpenCouple={() => {
-                if (!requireLogin('couple')) return
-                setCoupleInitialTab(undefined)
-                setShowCouple(true)
-              }}
-              onOpenCouplePlans={() => {
-                if (!requireLogin('couple')) return
-                setCoupleInitialTab('plan')
-                setShowCouple(true)
-              }}
-              onOpenApps={() => setShowApps(true)}
-              onOpenMailbox={() => openAppEntry({ id: 'mailbox' })}
-              onUnreadChanged={handleUnreadChanged}
-              onRequireLogin={() => {
-                setLoginPrompt({ reason: '登录后课表、DDL、考试都会保存到你的账号，换设备也能看到。' })
-              }}
-            />
+          {tab === 'apps' && (
+            /* 应用目录是 tab 首页；点进某个应用后是 **tab 内的二级页**（底栏保持显示）。
+               这是与改版前最大的体验差异：进到作业/成绩页面后，仍然可以直接切到课表
+               或 DDL，不必先「返回目录 → 再切」。 */
+            appPage ? (
+              <AppEntryHost
+                entryId={appPage}
+                onBack={() => setAppPage(null)}
+                onToast={showToast}
+                refreshKey={refreshKey}
+                onMutated={handleMutated}
+                onOpenGradeEval={(grade: Grade) => setDetailSubject({ source: 'grade', grade })}
+              />
+            ) : (
+              <AppsView
+                user={user}
+                unread={unread}
+                onOpenProfile={openProfile}
+                isGuest={!!user?.isGuest}
+                onRequireLogin={() => {
+                  setPendingAction(null)
+                  setLoginPrompt({ reason: '登录后即可使用成绩、作业、课件等需要学校账号的功能。' })
+                }}
+                onOpen={(entry) => {
+                  /* external 条目（空闲课表 / 情侣课表）：点开的是一整页（ShareView /
+                     CoupleView），不走 AppEntryHost 的内部子页 —— 它们没有"子页头部 +
+                     返回目录"这种形态，硬套只会渲染成空白。
+                     需要登录的引导与其余应用同一策略：先弹登录层，登录后由
+                     finishAuthFlow 自动续跑（pendingAction = share / couple）。 */
+                  if (entry.external) {
+                    if (entry.id === 'freeschedule') {
+                      if (!requireLogin('share')) return
+                      setShowShare(true)
+                      return
+                    }
+                    if (entry.id === 'couple') {
+                      if (!requireLogin('couple')) return
+                      setCoupleInitialTab(undefined)
+                      setShowCouple(true)
+                      return
+                    }
+                  }
+                  /* 需要登录的功能：游客点按先引导登录（与课表导入、空闲课表同一策略）。
+                     真正的拦截在服务端 requireRealUser，这里只是引导。 */
+                  if (entry.needLogin && user?.isGuest) {
+                    setPendingAction(null)
+                    setLoginPrompt({ reason: `「${entry.title}」需要学校账号才能使用，登录后即可打开。` })
+                    return
+                  }
+                  openAppEntry(entry)
+                }}
+              />
+            )
           )}
           </Page>
         </div>
       )}
 
-      {!showSettings && !showAdmin && !showShare && !showCouple && !showApps && (
+      {!showSettings && !showAdmin && !showShare && !showCouple && !showProfile && (
         <NavBar
           items={navItems}
           active={tab}
-          onChange={(k) => setTab(k as Tab)}
+          onChange={(k) => {
+            const next = k as Tab
+            /* 从应用子页切走时把 appPage 归零：否则返回栈里那条「应用子页」
+               会一直挂着，用户在课表页按返回键会莫名其妙被设成 null 而不退出。 */
+            if (next !== 'apps') setAppPage(null)
+            setTab(next)
+          }}
           onActiveReselect={() => {
             // 再次点击当前 tab：重拉本页数据并回到顶部（当作"刷新"）
             setRefreshKey((k) => k + 1)

@@ -10,6 +10,7 @@
  * ⚠️ 一律不引第三方图标库：CSP 是 `script-src 'self'`，且项目坚持零依赖。
  */
 import type { SVGProps } from 'react'
+import { IconHeart, IconUsers } from '../icons'
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number }
 
@@ -207,7 +208,11 @@ const APP_ICONS: Record<string, (p: IconProps) => JSX.Element> = {
   citel: IconAppCitel,
   phyvlab: IconAppPhyVlab,
   physicslab: IconAppPhysicsLab,
-  phydemo: IconAppPhyDemo
+  phydemo: IconAppPhyDemo,
+  /* 空闲课表 / 情侣课表：直接复用导航语义的图标（人 / 心），不新造。
+     这两个功能本来就是"两个人或一群人对着课表看时间"，人像与心形是最短的表意路径。 */
+  freeschedule: IconUsers,
+  couple: IconHeart
 }
 
 /** 按注册表的 `icon` 键取图标；未知键回退到二维码图标（不会渲染成空白） */
