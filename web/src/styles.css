@@ -1024,11 +1024,16 @@ html[data-scrolling] .glass-nav {
   background: var(--card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
-  padding: 18px;
+  /* 2026-12-02 视觉统一：移动端 18 → 16px。手机上一屏要塞三块内容，
+     每张卡少 4px 内边距，纵向能多出十几像素；桌面端空间充裕，
+     由 --card-pad 在 ≥900px 的媒体查询里回到 18px（见文件后段）。
+     用变量而不是两处写死 padding：卡片变体（.glance-card 等）自己声明 padding，
+     仍按 CSS 优先级覆盖这一条，不会被这里的改动误伤。 */
+  padding: var(--card-pad, 16px);
 }
 
 .card + .card {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 /* ---------- 说明性提示文案（设置页等表单区通用） ---------- */
@@ -1174,12 +1179,16 @@ html[data-scrolling] .glass-nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 26px 2px 14px;
+  /* 2026-12-02 视觉统一：上间距 26 → 20。区块标题是"分隔"不是"新章节"，
+     26px 在手机上会让两屏之间出现一条明显断层。 */
+  margin: 20px 2px 12px;
 }
 
 .section-head h2 {
-  font-size: 17px;
-  font-weight: 800;
+  /* 17/800 → 16/700：与新的 .home-eyebrow、DDL 页的小标题拉近一档，
+     整页只有一处超大标题（页标题），区块标题不再抢戏。 */
+  font-size: 16px;
+  font-weight: 700;
   margin: 0;
   letter-spacing: -0.2px;
 }
@@ -2156,6 +2165,57 @@ html[data-scrolling] .glass-nav {
   margin: 0 2px 12px;
 }
 
+/* ---- 2026-12-02 · DDL 页首屏收敛 ---- */
+
+/* 标题块：左边「DDL + 条数」，右边两个动作。
+   align-items: flex-start 而不是 center —— 标题块有 22px 字号 + 12px 计数两行，
+   按钮只有 32px，居中对齐会让按钮浮在计数行旁边，看起来像没对齐。 */
+.ddl-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ddl-head-main {
+  min-width: 0;
+}
+/* 条数：退成标题下的一行小灰字。原来它独占一行（「N 条 · 按截止时间排列」），
+   而"按截止时间排列"是列表本来的行为，没有必要天天解释。 */
+.ddl-count-sub {
+  margin: 2px 2px 0;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.ddl-count-sub em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+/* 横向滚动的 chips 两侧渐隐。
+   为什么用 mask 而不是叠两个渐变块：渐变块要 pointer-events:none 才不会挡住滑动，
+   而且颜色会绑死页面底色；mask 只作用于子元素的可见度，深浅两套主题都不用额外维护。 */
+.chips-fade {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+}
+
+/* 纯图标按钮：.btn 默认是文字按钮（左右 16px 内边距），
+   只放一个图标时会变成一块"空格子"。这里收成正方形。 */
+.btn.btn-icon {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  gap: 0;
+}
+.btn.btn-icon.btn-sm {
+  /* 32 → 34：与「添加任务」（btn-sm 实测 ≈34px 高）等高，
+     否则一行里两个按钮会差 2px，看起来像没对齐。 */
+  width: 34px;
+  height: 34px;
+}
+
 .filter-tabs {
   display: flex;
   gap: 8px;
@@ -2226,6 +2286,9 @@ html[data-scrolling] .glass-nav {
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-sm);
   padding: 13px 14px;
+  /* 触达下限：任务行是 DDL 页最常点的地方（勾选、进详情、右滑删除），
+     单行任务原本只有 ~40px 高，手指容易点偏到相邻行。 */
+  min-height: 44px;
   margin-bottom: 10px;
   transition: background var(--dur-2);
 }
@@ -4476,6 +4539,11 @@ html[data-kb-open='1'] .modal {
 @media (min-width: 900px) {
   .content {
     padding: 6px 28px calc(104px + var(--safe-bottom));
+  }
+  /* 卡片内边距回到 18px：桌面端一屏能放下的内容远多于手机，
+     收紧留白只会让卡片显得空。移动端的 16px 见 .card 的注释。 */
+  :root {
+    --card-pad: 18px;
   }
   /* 内容区更宽时，让主卡片略大、字号保持，视觉不空不挤 */
   .glass-nav {
@@ -6912,6 +6980,45 @@ a.pv-entry {
 
 .set-row:last-child {
   border-bottom: none;
+}
+
+/* 「更多」抽屉里的可点行（2026-12-02）：把 <button> 还原成行的样子。
+   button 默认带边框、底色、居中文字，不重置的话抽屉里会出现两个"按钮块"，
+   与设置页那些"行"完全不是一套语言。 */
+.set-row.btn-row {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.set-row.btn-row:last-child {
+  border-bottom: none;
+}
+.set-row.btn-row:active {
+  opacity: 0.72;
+}
+/* 抽屉里的行是 <button>，内部只能用 span（div 不属于 button 的合法内容模型）。
+   .set-row-title / .set-row-sub 在别处都是 <div>（天然块级），
+   这里必须显式改成块级，否则标题和说明会挤在同一行。 */
+.set-row.btn-row .set-row-main > span {
+  display: block;
+}
+/* 行首的小图标底：与「我的」页 .pv-entry-ico 同一档尺寸，但更小一号，
+   因为抽屉里的行比个人中心的入口行矮 */
+.set-row-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--bg-3);
+  color: var(--text-2);
 }
 
 .set-row-main {

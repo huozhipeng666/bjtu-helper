@@ -418,12 +418,30 @@ export default function DDLView({
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <div className="page-title" style={{ margin: '14px 2px 0' }}>DDL</div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-soft btn-sm" onClick={openExamImport} title="登录教务系统抓取本学期考试并自动生成 DDL">
-            <IconBook size={16} />
-            一键添加考试信息
+      <div className="ddl-head">
+        {/* 计数塞进标题下方（11.5px 灰字），而不是与状态 tab 挤同一行：
+            五个状态 tab（全部/逾期/今日/本周/已完成）在 390px 上本来就占满整行，
+            再塞一段计数会把「已完成」挤出可视区 —— 那等于把一个筛选入口藏起来。
+            纵向叠在标题下面只多 14px，却省掉原来独立的一整行。 */}
+        <div className="ddl-head-main">
+          <div className="page-title" style={{ margin: '14px 2px 0' }}>DDL</div>
+          <div className="ddl-count-sub">
+            {tasks.length} 条
+            {overdueCount > 0 && <em> · {overdueCount} 条逾期</em>}
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+          {/* 「一键添加考试信息」文案长，在 375px 窄屏上会把标题挤到换行。
+              改成纯图标按钮：语义交给 aria-label + title（读屏与长按提示都还在），
+              视觉上与主操作「添加任务」形成"次要 → 主要"的清晰层级。 */}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm btn-icon"
+            onClick={openExamImport}
+            aria-label="一键添加考试信息"
+            title="一键添加考试信息"
+          >
+            <IconBook size={17} />
           </button>
           <button className="btn btn-primary btn-sm" onClick={onAddTask}>
             <IconPlus size={16} />
@@ -431,14 +449,6 @@ export default function DDLView({
           </button>
         </div>
       </div>
-      <p className="ddl-count">
-        {tasks.length} 条 · 按截止时间排列
-        {overdueCount > 0 && (
-          <>
-            {' '}· <span style={{ color: 'var(--danger)' }}>{overdueCount}</span> 条逾期
-          </>
-        )}
-      </p>
 
       <div className="filter-tabs">
         {STATUS_TABS.map((s) => (
@@ -448,7 +458,10 @@ export default function DDLView({
         ))}
       </div>
 
-      <div className="chips">
+      {/* 课程筛选：横向滚动 + 两侧渐隐。
+          课程多的时候（一学期 12 门以上很常见）原来会换行两三次，
+          把类型筛选和列表一起挤到屏幕外。 */}
+      <div className="chips chips-fade">
         <button className={`chip${courseFilter === 'all' ? ' active' : ''}`} onClick={() => setCourseFilter('all')}>
           全部课程
         </button>

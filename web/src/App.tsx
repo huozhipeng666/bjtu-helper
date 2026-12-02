@@ -1631,10 +1631,8 @@ export default function App() {
               /* 课表页自己的「课表导入」按钮也交给 App 层的同一个弹窗：
                  这里必须经过 requireLogin，游客会在登录完成后由 finishAuthFlow 补开。 */
               onOpenMisImport={() => startImportCourses()}
-              onOpenShareGroups={() => {
-                if (!requireLogin('share')) return
-                setShowShare(true)
-              }}
+              /* 「空闲课表」不再从这里进（2026-12-02）：它已迁入应用目录的「工具」分组，
+                 课表页顶部只保留一个「更多」。同一个功能三个入口正是本轮要清掉的重复。 */
               onToast={showToast}
             />
           )}

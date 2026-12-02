@@ -38,6 +38,18 @@ export const IconList = ({ size = 24, ...p }: IconProps) => (
   </svg>
 )
 
+/** 更多：横向三点。
+ *  2026-12-02 课表页改版新增 —— 顶部只留一个「更多」入口，学期设置与导入课表收进抽屉。
+ *  用实心圆点（fill + stroke:none）而不是描边圆环：24px 下 1.4 半径的圆环会糊成一个灰点，
+ *  实心点才是"省略号"的通用形态。 */
+export const IconMore = ({ size = 24, ...p }: IconProps) => (
+  <svg {...base(size, p)} aria-hidden="true">
+    <circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none" />
+    <circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none" />
+  </svg>
+)
+
 export const IconBook = ({ size = 24, ...p }: IconProps) => (
   <svg {...base(size, p)}>
     <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22.5z" />
