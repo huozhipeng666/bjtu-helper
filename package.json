@@ -21,6 +21,7 @@
     "backup": "node scripts/backup-db.mjs",
     "check:encoding": "node scripts/check-encoding.mjs",
     "test:units": "tsx scripts/tests/test-units.mts",
+    "test:agenda": "tsx scripts/tests/test-agenda.mts",
     "test:auto-refresh-report": "node node_modules/typescript/bin/tsc -p server/tsconfig.json --outDir .tmp/ar-report-src --noEmit false && node scripts/tests/test-auto-refresh-report.mjs",
     "test:guest": "node scripts/tests/test-guest-mode.mjs",
     "test:couple": "node scripts/tests/test-couple-plans.mjs",

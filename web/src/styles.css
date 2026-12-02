@@ -1195,6 +1195,348 @@ html[data-scrolling] .glass-nav {
 
 /* ============ 本周首页 ============ */
 
+/* ------------------------------------------------------------
+   2026-12-02 · 首页三段式（此刻 / 接下来 / 本周）
+   旧规则（.greet / .big-count / .stats-row / .timeline-day /
+   .preview-card / .recap-card）先保留不删：它们可能被其他页面或
+   正在灰度的旧包引用，等 D 模块统一做死代码扫描时再判断。
+   ------------------------------------------------------------ */
+
+.home-page {
+  padding-bottom: 4px;
+}
+
+/* 问候语 + 教学周 + 日期压成一行。旧版是三段（问候 / 40px 大数字 / 周次副标题），
+   占掉首屏 110px，而信息量只有"现在几点、第几周、今天几号"。 */
+.home-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 12px 2px 14px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.home-greet {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: var(--text);
+}
+.home-sep {
+  color: var(--text-4);
+}
+.home-week {
+  font-weight: 600;
+}
+.home-date {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 每一段的容器：统一间距，避免像旧版那样靠各卡片自带的 margin 拼出来。
+   14px 与 .card + .card 的间距同档，视觉上是同一个节奏。 */
+.home-section {
+  margin-bottom: 14px;
+}
+
+/* 段标题（此刻 / 接下来 / 本周）：小、灰、粗，不抢内容的注意力。
+   它承担的是"这三块各回答一个问题"的分区职责，不是页面标题。 */
+.home-eyebrow {
+  margin: 0 2px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--text-3);
+}
+
+/* ---------------- 此刻卡 ---------------- */
+
+.now-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  /* button 不继承字体，不写这行会退回 13px 的系统 UI 字体，和卡片里其他文字不一致 */
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.now-card:active {
+  opacity: 0.86;
+}
+/* 正在上的课给一层极淡的强调底：不是发光，只是比普通卡亮一档，
+   让"我正在上课"在扫一眼时就能和"下一节还有 3 小时"区分开。 */
+.now-card.now-ongoing {
+  background: linear-gradient(180deg, var(--accent-soft), var(--card) 62%);
+}
+
+.now-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.now-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent-2);
+}
+.now-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.now-when {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.now-title {
+  margin: 8px 0 6px;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  line-height: 1.25;
+}
+.now-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.now-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.now-count {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.now-count b {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--accent-2);
+  font-variant-numeric: tabular-nums;
+}
+.now-progress {
+  margin-top: 8px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-3);
+  overflow: hidden;
+}
+.now-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  /* 30 秒才更新一次，过渡是"数字变了、条跟着挪一格"，不做逐帧动画 */
+  transition: width 0.45s ease;
+}
+.now-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.now-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* ---------------- 接下来（议程） ---------------- */
+
+.agenda-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 2px 8px;
+}
+.agenda-head .home-eyebrow {
+  margin: 0;
+}
+.agenda-filters {
+  display: flex;
+  gap: 6px;
+}
+.agenda-chip {
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--bg-3);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.agenda-chip.active {
+  background: var(--accent-weak);
+  border-color: var(--accent-weak);
+  color: var(--accent-2);
+}
+
+/* 行内边距由 .agenda-list 统一给，行本身只负责分隔线与触达高度 */
+.agenda-list {
+  padding: 4px 14px;
+}
+.agenda-row {
+  display: grid;
+  /* 时间列固定宽：不固定的话「已逾期 12 天」会把标题挤走，
+     而这一列是扫读时最先看的东西，宽度必须稳定。 */
+  grid-template-columns: 76px 16px 1fr 14px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  /* 44px 是触达下限（iOS HIG / Material 都取这个量级），议程行是主要点击目标 */
+  min-height: 44px;
+  padding: 7px 0;
+  border: none;
+  border-top: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.agenda-row:first-child {
+  border-top: none;
+}
+.agenda-row:active {
+  opacity: 0.7;
+}
+.agenda-when {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.agenda-row.overdue .agenda-when {
+  color: var(--danger);
+  font-weight: 700;
+}
+.agenda-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-3);
+}
+/* 课程用的 3px 竖条：不要更粗 —— 它只是"这是哪门课"的色标，
+   粗了会和标题抢注意力（与课表页的课程色条同宽）。 */
+.agenda-bar {
+  width: 3px;
+  height: 20px;
+  border-radius: 2px;
+}
+.agenda-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.agenda-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agenda-sub {
+  font-size: 11.5px;
+  color: var(--text-3);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agenda-tag {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--accent-weak);
+  color: var(--accent-2);
+  font-size: 10px;
+  font-weight: 700;
+}
+/* 考试当天的「今天」用警示色而不是强调色：它意味着"今天有一场考试"，
+   与"正在上"（正在发生）是两种不同的紧迫度。 */
+.agenda-tag.exam {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.agenda-go {
+  color: var(--text-4);
+}
+.agenda-more {
+  width: 100%;
+  padding: 10px 0 6px;
+  border: none;
+  background: none;
+  color: var(--accent-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.agenda-empty-title {
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ---------------- 本周概览 ---------------- */
+
+.glance-card {
+  padding: 14px 16px;
+}
+.glance-nums {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+}
+.glance-item {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.glance-item b {
+  font-size: 19px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.glance-item span {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.glance-item.danger b {
+  color: var(--danger);
+}
+.glance-track {
+  margin-top: 10px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg-3);
+  overflow: hidden;
+}
+.glance-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.45s ease;
+}
+
 .greet {
   color: var(--text-2);
   font-size: 14px;

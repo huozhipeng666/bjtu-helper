@@ -240,6 +240,10 @@ unitStep('考试时间窗口（scripts/tests/test-exam-window.mts）', 'npx', ['
    （API 只验证服务端算得对不对，不验证前端展示用的那套换算）。
    期望值全部按当前实现的既有约定写，锁住行为而不是锁住"我以为的行为"。 */
 unitStep('前端纯函数单测（scripts/tests/test-units.mts）', 'npx', ['tsx', 'scripts/tests/test-units.mts'])
+/* 首页议程（模块 B）：课程 / 任务 / 考试合并成一条时间线。这里的错误全是静默的 ——
+   考试与其生成的 DDL 不去重会出现两次、逾期项被未来课程挤下去、只有日期的任务
+   按 00:00 算会早一天。纯函数，跑起来不到 1 秒，没有理由不常驻。 */
+unitStep('首页议程纯函数（scripts/tests/test-agenda.mts）', 'npx', ['tsx', 'scripts/tests/test-agenda.mts'])
 /* 手机通知的计划生成：整条链路里唯一“算错也不报错”的一段。
    第 N 周按线性推算会在放假周之后整体错位一周（闹钟响在没课的那天）；
    只有日期的 DDL 若按 00:00 算提前 2 小时，就变成前一天 22:00 半夜响铃。
