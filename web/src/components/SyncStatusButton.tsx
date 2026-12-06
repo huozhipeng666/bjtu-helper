@@ -153,9 +153,11 @@ function SyncStatusModal({
         {sources.map((s) => {
           const attention = attentionOf(s, state?.hasMisSession)
           const status = statusOf(s, attention)
-          /* 重试只给"真的试过且失败"的来源：需要验证的那两类有自己的入口，
-             仅手动来源的失败重试也是白点（还是要去应用页过验证） */
-          const canRetry = s.bound && s.state === 'STALE' && !attention && !s.manualOnly
+          /* 可点的"同步"按钮：已绑定、无需验证、非仅手动、且不在 3h 冷却内。
+             ⚠️ 原来只给 STALE，导致一个真实断层：用户按提示重新验证学号后回到这里，
+             会话已经好了，但状态不是 STALE，于是**没有任何按钮可点** ——
+             补同步只能等下次冷启动。按"到期即可同步"给入口才闭合这条链路。 */
+          const canRetry = s.bound && !attention && !s.manualOnly && !s.inCooldown
           return (
             <li key={s.source} className="sync-source-row">
               <div className="sync-source-info">
@@ -163,7 +165,7 @@ function SyncStatusModal({
                 <span className="sync-source-status">{status}</span>
               </div>
               {canRetry && (
-                <button className="sync-source-btn" onClick={() => onRetry(s.source)}>重试</button>
+                <button className="sync-source-btn" onClick={() => onRetry(s.source)}>同步</button>
               )}
             </li>
           )
