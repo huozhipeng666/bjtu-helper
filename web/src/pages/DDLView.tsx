@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Course, Task, TaskType, Urgency } from '../types'
 import { clearDoneTasks, deleteTask, getCourses, getTasks, reorderTasks, toggleTask, updateTask } from '../api'
 import { addDays, endOfWeek, toISODate } from '../lib/date'
+import { exportTasksIcs } from '../lib/icsExport'
 import { sectionOf, sectionTasks, urgencyOfSection, type SectionKey } from '../lib/ddlSections'
 import { useSessionState } from '../lib/sessionState'
 import { buzz } from '../lib/haptics'
@@ -93,6 +94,8 @@ export default function DDLView({
   const [detailId, setDetailId] = useState<number | null>(null)
   /** 原生壳里才有「写系统日历」的能力（网页拿不到日历权限），没有桥就不显示相关入口 */
   const nativeCalendar = hasNativeCalendarBridge()
+  /** 网页端批量导出 .ics 的进行态（原生壳走自动写入，不显示这个按钮） */
+  const [icsBusy, setIcsBusy] = useState(false)
   /** 已经写进过系统日历的任务 id（本地标记，只用于点亮列表里的日历图标） */
   const [calIds, setCalIds] = useState<number[]>(() => (nativeCalendar ? readTasksInCalendar() : []))
 
@@ -100,6 +103,27 @@ export default function DDLView({
   function openExamImport() {
     if (onRequireLogin && !onRequireLogin()) return
     setMisOpen(true)
+  }
+
+  /**
+   * 纯浏览器没有日历权限，只能把 DDL 导出成 .ics 交给系统日历导入。
+   * 只导待办：已完成的任务没必要再占日历。
+   */
+  async function handleExportIcs() {
+    if (icsBusy) return
+    setIcsBusy(true)
+    try {
+      const r = await exportTasksIcs(tasks.filter((t) => t.status === 'pending'))
+      onToast?.(
+        r.count > 0
+          ? `已导出 ${r.count} 条 DDL，用系统日历打开 .ics 即可导入提醒`
+          : '没有可导出的待办 DDL'
+      )
+    } catch (err) {
+      onToast?.(err instanceof Error ? err.message : '日历导出失败')
+    } finally {
+      setIcsBusy(false)
+    }
   }
 
   /** 消费 App 的一次性「登录完了，把考务导入打开」信号 */
@@ -495,8 +519,19 @@ export default function DDLView({
         <p className="ddl-cal-hint">
           {calendarPermissionState() === 'blocked'
             ? '日历权限已被拒绝：点任务右侧的日历图标可前往系统设置开启'
-            : '点任务右侧的日历图标：App 会申请日历权限，并在截止前提醒你'}
+            : '点任务右侧的日历图标：App 会申请日历权限，并在截止前提醒你；已授权时新增的 DDL 会自动写入。'}
         </p>
+      )}
+
+      {/* 浏览器拿不到系统日历权限，导出 .ics 是唯一能真正落到系统日历的路径。
+          CITEL 作业自动导入的 DDL 也在这里一起导出，不需要按来源分别处理。 */}
+      {!nativeCalendar && (
+        <div className="ddl-cal-hint ddl-cal-export">
+          <span>网页端无法直接写入系统日历。导出后用系统日历打开，即可按平台截止时间提醒。</span>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={icsBusy} onClick={() => void handleExportIcs()}>
+            {icsBusy ? '导出中…' : '导出 DDL 日历'}
+          </button>
+        </div>
       )}
 
       {error && <div className="card">加载失败：{error}</div>}

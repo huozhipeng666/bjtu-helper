@@ -90,8 +90,14 @@ HEALTH_URL = "http://127.0.0.1:3001/api/health"
 
 # 前端生效检查走本机 HTTPS：2026-10-20 起 80 端口只做 301 跳转（switch-https.sh），
 # 再 curl http://127.0.0.1/ 抓到的永远是 301 页面，会误报"前端未生效"。
-# 证书域名是 bjtuhelper.bond，用 -k 跳过校验直接打 127.0.0.1，避免依赖本机 DNS。
-SITE_URL = "https://127.0.0.1"
+#
+# ⚠️ 不能直接 `curl -sk https://127.0.0.1/`：nginx 按 SNI 选证书，IP 访问没有 SNI
+# 会在 TLS 握手阶段失败（`%{http_code}` 为 000），于是首页 JS 断言拿到空串而误报
+# 「首页未生效」（2026-12-02 实际踩到，产物其实已经传对了）。
+# 解法：用 --resolve 把域名解析到本机，既带上 SNI、又不依赖公网 DNS。
+SITE_HOST = os.environ.get("DEPLOY_SITE_HOST", _CFG.get("siteHost", "bjtuhelper.bond"))
+SITE_URL = f"https://{SITE_HOST}"
+SITE_CURL = f"curl -sk --resolve {SITE_HOST}:443:127.0.0.1"
 
 # 数据库路径：systemd 未设 DATA_DIR，故为 WorkingDirectory(/opt/bjtu-helper) + server/data
 DB_PATH = f"{SERVER_ROOT}/server/data/bjtu-helper.db"
@@ -377,7 +383,7 @@ def main() -> None:
         #   加上 assets/ 前缀才能锚定真正的构建产物。
         remote_landing_js = run(
             client,
-            f"curl -sk {SITE_URL}/ | grep -o 'assets/landing-[A-Za-z0-9_-]*\\.js' | head -1",
+            f"{SITE_CURL} {SITE_URL}/ | grep -o 'assets/landing-[A-Za-z0-9_-]*\\.js' | head -1",
             check=False,
         )
         if remote_landing_js != f"assets/{local_landing_js_name}":
@@ -386,7 +392,7 @@ def main() -> None:
 
         remote_js = run(
             client,
-            f"curl -sk {SITE_URL}/app | grep -o 'assets/app-[A-Za-z0-9_-]*\\.js' | head -1",
+            f"{SITE_CURL} {SITE_URL}/app | grep -o 'assets/app-[A-Za-z0-9_-]*\\.js' | head -1",
             check=False,
         )
         if remote_js != f"assets/{local_js_name}":
@@ -394,17 +400,17 @@ def main() -> None:
         print(f"[OK] 应用引用新 JS：{remote_js}")
 
         # 路由切分 + 下载入口（2026-10-05 新增，都是上线必查项）
-        root_code = run(client, f"curl -sk -o /dev/null -w '%{{http_code}}' {SITE_URL}/", check=False)
-        app_code = run(client, f"curl -sk -o /dev/null -w '%{{http_code}}' {SITE_URL}/app", check=False)
+        root_code = run(client, f"{SITE_CURL} -o /dev/null -w '%{{http_code}}' {SITE_URL}/", check=False)
+        app_code = run(client, f"{SITE_CURL} -o /dev/null -w '%{{http_code}}' {SITE_URL}/app", check=False)
         if root_code != "200" or app_code != "200":
             die(f"路由切分未生效：/ -> {root_code}，/app -> {app_code}")
         # 只有 200 还不够：landing.html 缺失时服务端会回退成应用外壳，同样是 200。
         # 用首页标语做一次内容断言，才能抓住这种"静默降级"。
-        landing_hit = run(client, f"curl -sk {SITE_URL}/ | grep -c '一个页面全管住'", check=False)
+        landing_hit = run(client, f"{SITE_CURL} {SITE_URL}/ | grep -c '一个页面全管住'", check=False)
         if landing_hit.strip() == "0":
             die("/ 返回的不是官网首页（抓不到首页标语）—— landing.html 没上传？或被 SPA 兜底吞了？")
-        manifest_code = run(client, f"curl -sk -o /dev/null -w '%{{http_code}}' {SITE_URL}/download/manifest.json", check=False)
-        latest_code = run(client, f"curl -sk -o /dev/null -w '%{{http_code}}' {SITE_URL}/download/latest", check=False)
+        manifest_code = run(client, f"{SITE_CURL} -o /dev/null -w '%{{http_code}}' {SITE_URL}/download/manifest.json", check=False)
+        latest_code = run(client, f"{SITE_CURL} -o /dev/null -w '%{{http_code}}' {SITE_URL}/download/latest", check=False)
         if manifest_code != "200" or latest_code not in ("200", "302"):
             die(f"下载入口异常：/download/manifest.json -> {manifest_code}，/download/latest -> {latest_code}")
         apk_in_dist = run(client, f"ls {SERVER_ROOT}/web/dist/downloads/ 2>/dev/null | tr '\\n' ' '", check=False)

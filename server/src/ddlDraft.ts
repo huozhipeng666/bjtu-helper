@@ -21,13 +21,17 @@
  */
 import type { Priority, TaskType } from './types.js'
 
-/** 支持「导入 DDL」的两个来源。与 AccountPlatform 无关，故另起一套。 */
-export type DdlSource = 'homework' | 'phyvlab'
+/** 支持「导入 DDL」的三个来源。与 AccountPlatform 无关，故另起一套。 */
+export type DdlSource = 'homework' | 'phyvlab' | 'citel'
 
 /** 来源中文名（用于 DDL 标题前缀，让用户在 DDL 列表里一眼看出这是导入的） */
 export const DDL_SOURCE_LABEL: Record<DdlSource, string> = {
   homework: '课程平台作业',
-  phyvlab: '物理在线'
+  phyvlab: '物理在线',
+  /* 叫「CITEL 作业」而不是「课程平台作业」：后者已被智慧课程平台（bksy）占用，
+     两个来源在 DDL 列表里必须一眼分得清，否则用户不知道该去哪个站交。
+     ⚠️ 前缀之间不能互为前缀（取消导入靠 instr 前缀匹配），这三者开头都不同，安全。 */
+  citel: 'CITEL 作业'
 }
 
 /** 标题里「来源标签」与作业名之间的分隔符 */
@@ -182,6 +186,67 @@ export function buildPhyVlabDdlDraft(a: PhyVlabEntry): DdlDraftResult {
   return {
     draft: {
       title: ddlTitle('phyvlab', a.courseName, a.title),
+      type: 'homework',
+      dueDate: stamp.dateISO,
+      dueTime: stamp.time,
+      priority: 'medium',
+      notes: bits.join('｜')
+    }
+  }
+}
+
+/* ---------------- CITEL（Moodle）作业 ---------------- */
+
+/** CITEL 作业里本模块用得上的字段（结构上兼容 platformCitel.CitelTask） */
+export interface CitelDdlEntry {
+  /** 平台模块 id（Moodle 的 cmid），同一作业在多次同步之间稳定 */
+  id: number
+  courseName: string
+  title: string
+  /** 正式截止时刻（epoch 秒）；注意这是 platformCitel.parseCitelTime 按 UTC+8 换算好的 */
+  dueTime: number | null
+  /** 平台侧的提交状态；true 的作业不该再产生 DDL（见 buildCitelDdlDraft 的说明） */
+  submitted: boolean
+}
+
+/**
+ * 一条 CITEL 作业对应的 DDL。
+ *
+ * ## 时间口径（本功能最容易出错的地方）
+ *
+ * CITEL 页面上写的是「2026-12-05 23:59」这种**东八区墙上时间**，
+ * `platformCitel.parseCitelTime()` 已经把它换算成 epoch 秒。
+ * 这里必须用 `epochToLocalStamp()` 按 UTC+8 换回来，**不能**用
+ * `new Date(sec*1000).toISOString()` —— 线上服务器跑在 UTC，那样会整体偏 8 小时，
+ * 而 DDL 列表看起来完全正常，用户要到那天晚上才发现已经过期。
+ *
+ * 秒会被截到分钟（tasks.due_time 只有 HH:mm）：23:59:59 → 23:59。
+ * 方向是**提前**，宁可早提醒 59 秒，也不能让提醒落在截止之后。
+ *
+ * ## 已提交的作业
+ *
+ * `submitted=true` 的作业不再生成 DDL：它的截止时间对学生已经没有约束力，
+ * 导进去只会让 DDL 列表多一条永远不会做的过期条目。这里返回 null 而不是让调用方
+ * 自己判断，是为了让规则只存在一处（测试也只测这一处）。
+ */
+export function buildCitelDdlDraft(t: CitelDdlEntry): DdlDraftResult {
+  if (t.submitted) return { draft: null, reason: '已提交，无需提醒' }
+  if (t.dueTime === null || t.dueTime === undefined) {
+    return { draft: null, reason: '平台未给出截止时间' }
+  }
+  const stamp = epochToLocalStamp(t.dueTime)
+  if (!stamp) return { draft: null, reason: '截止时间无法识别' }
+
+  const bits: string[] = ['来源：CITEL（Moodle）']
+  const course = t.courseName.trim()
+  if (course) bits.push(`课程：${course}`)
+  bits.push(`截止：${stamp.dateISO} ${stamp.time}`)
+  /* 带上模块 id：用户反馈「时间不对」时，能直接定位到 CITEL 里的哪一条，
+     不必靠标题去猜（同名作业在多个课程里都可能存在）。 */
+  bits.push(`作业ID：${t.id}`)
+  return {
+    draft: {
+      title: ddlTitle('citel', t.courseName, t.title),
       type: 'homework',
       dueDate: stamp.dateISO,
       dueTime: stamp.time,

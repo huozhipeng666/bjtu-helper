@@ -23,8 +23,8 @@
  *    教务没公布考试时间时 `Exam.startTime` 是空串。此时若按 00:00 导出，
  *    用户会在凌晨 0 点收到提醒。这种情况导出成**全天事件**并写明"时间待定"。
  */
-import type { Course, Exam, Period, Term, WeekType } from '../types'
-import { downloadIcs, toLocalISO } from './calendarBridge'
+import type { Course, Exam, Period, Term, Task, WeekType } from '../types'
+import { downloadIcs, taskToEvent, toLocalISO } from './calendarBridge'
 import type { SaveResult } from './saveFile'
 
 /** 一节课的起止时间（本地时间，无时区后缀，如 20260107T080000） */
@@ -395,4 +395,48 @@ export async function exportExamIcs(exam: Exam): Promise<ExportResult> {
 /** 单双周判定用（导出到页面做图例时复用） */
 export function weekTypeLabel(t: WeekType): string {
   return t === 'odd' ? '单周' : t === 'even' ? '双周' : '每周'
+}
+
+/* ---------------- DDL 批量导出（网页端的系统日历降级路径） ----------------
+ *
+ * 原生壳里 DDL 由 calendarSync.ts 自动写进系统日历，不需要这个文件。
+ * 纯浏览器拿不到日历权限，只能导出 .ics 让用户自己导入 ——
+ * 这是"没有原生桥时唯一能真正做到系统日历提醒"的路径，所以保留批量入口。
+ *
+ * 时间口径**复用 calendarBridge.taskToEvent**，不在本文件另写一套：
+ * 两处若各自解析 dueDate/dueTime，改一处忘一处，导出的 .ics 就会和 App 里的
+ * 日历事件差 8 小时或差一天。
+ */
+
+/** 把 calendarBridge 的本地 ISO 串压成 RFC5545 的紧凑格式（20260107T100000） */
+function ddlStamp(iso: string): string {
+  return localStamp(new Date(iso))
+}
+
+/** 全天事件的 DTEND 必须是次日（RFC5545 排他），否则日历里会出现零长度事件 */
+function ddlEndDay(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00`)
+  d.setDate(d.getDate() + 1)
+  return localStamp(d).slice(0, 8)
+}
+
+export function taskToIcsEvent(t: Task): IcsEvent {
+  const e = taskToEvent(t)
+  return {
+    uid: e.uid ?? `bjtu-task-${t.id}`,
+    title: e.title,
+    description: e.description,
+    startISO: e.allDay ? e.startISO.slice(0, 10).replace(/-/g, '') : ddlStamp(e.startISO),
+    endISO: e.allDay ? ddlEndDay(e.startISO) : ddlStamp(e.endISO),
+    allDay: e.allDay,
+    reminderMinutes: e.reminderMinutes
+  }
+}
+
+/** 把所有 DDL 导出为一个 .ics（每条都带 VALARM，导入系统日历后按平台截止时间提醒） */
+export async function exportTasksIcs(tasks: readonly Task[]): Promise<ExportResult> {
+  const events = tasks.map(taskToIcsEvent)
+  const name = '交大小助手-DDL'
+  const r = await downloadIcs(`${safeName(name)}.ics`, buildCalendar(events, name))
+  return { ...r, count: events.length, skipped: 0 }
 }

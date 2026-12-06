@@ -150,6 +150,12 @@ export interface Settings {
    * 也允许 PUT /api/settings 显式覆盖（用户主动删掉不用的类型）。
    */
   taskTypes?: string[]
+  /**
+   * 是否把 CITEL 作业自动同步成 DDL。
+   * 不存在 = 开启（新功能默认开，老账号无需迁移）；
+   * 点「取消导入」时会由服务端写成 false，防止刚删完又被下一次刷新导回来。
+   */
+  ddlAutoSyncCitel?: boolean
 }
 
 export type WeekType = 'all' | 'odd' | 'even'

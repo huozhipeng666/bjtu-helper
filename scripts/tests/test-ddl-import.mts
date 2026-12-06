@@ -31,8 +31,8 @@ const dataDir = mkdtempSync(join(tmpdir(), 'bjtu-ddl-import-'))
 process.env.DATA_DIR = dataDir
 
 const { db, createGuestUser } = await import('../../server/src/db')
-const { buildHomeworkDdlDraft, buildPhyVlabDdlDraft } = await import('../../server/src/ddlDraft')
-const { applyDdlDrafts, removeImportedDdl } = await import('../../server/src/ddlImport')
+const { buildCitelDdlDraft, buildHomeworkDdlDraft, buildPhyVlabDdlDraft } = await import('../../server/src/ddlDraft')
+const { applyDdlDrafts, applyDdlUpserts, removeImportedDdl } = await import('../../server/src/ddlImport')
 
 const user = createGuestUser()
 
@@ -128,6 +128,56 @@ check('只剩 2 条手建的', countTasks() === 2, String(countTasks()))
 
 const keepsUnderscore = (db.prepare(`SELECT COUNT(*) AS c FROM tasks WHERE user_id = ? AND title = '复习_线代 100%'`).get(user.id) as { c: number }).c
 check('带下划线与 % 的手建 DDL 完好（instr 不是 LIKE）', keepsUnderscore === 1, String(keepsUnderscore))
+
+/* ---------------- CITEL：按平台稳定键 upsert ----------------
+   这里专门覆盖「老师延期」这个场景：如果走旧的 applyDdlDrafts（自然键含日期），
+   改时间会新增一行，旧的过期 DDL 还留着 —— 用户会以为有两条不同的作业。 */
+console.log('\n▶ CITEL 作业：按 cmid upsert')
+const ct1 = buildCitelDdlDraft({ id: 9001, courseName: 'C 语言', title: '作业一', dueTime: secOfLocal(2026, 12, 10, 20, 0), submitted: false }).draft!
+const ct2 = buildCitelDdlDraft({ id: 9002, courseName: 'C 语言', title: '作业二', dueTime: secOfLocal(2026, 12, 12, 20, 0), submitted: false }).draft!
+const both = [
+  { sourceKey: 'citel:cmid:9001', draft: ct1 },
+  { sourceKey: 'citel:cmid:9002', draft: ct2 }
+]
+const u1 = applyDdlUpserts(user.id, 'citel', both)
+check('首次同步新增 2 条', u1.added === 2 && u1.updated === 0 && u1.changedIds.length === 2, JSON.stringify(u1))
+check('表里变成 4 条（2 条手建 + 2 条 CITEL）', countTasks() === 4, String(countTasks()))
+
+const u2 = applyDdlUpserts(user.id, 'citel', both)
+check('重复同步全部 unchanged，不新增', u2.unchanged === 2 && u2.added === 0 && u2.updated === 0, JSON.stringify(u2))
+check('表里仍然 4 条', countTasks() === 4, String(countTasks()))
+
+const ct1Changed = buildCitelDdlDraft({ id: 9001, courseName: 'C 语言', title: '作业一', dueTime: secOfLocal(2026, 12, 11, 18, 30), submitted: false }).draft!
+const u3 = applyDdlUpserts(user.id, 'citel', [{ sourceKey: 'citel:cmid:9001', draft: ct1Changed }])
+check('老师延期 → updated=1，不是新增', u3.updated === 1 && u3.added === 0 && u3.changedIds.length === 1, JSON.stringify(u3))
+check('表里仍然 4 条（没有新旧两条并存）', countTasks() === 4, String(countTasks()))
+const changed = db.prepare(`SELECT * FROM tasks WHERE id = ?`).get(u3.changedIds[0]) as Record<string, unknown>
+check('原行的日期已更新', changed.due_date === '2026-12-11' && changed.due_time === '18:30', `${changed.due_date} ${changed.due_time}`)
+check('备注里的截止文案也已更新', String(changed.notes).includes('2026-12-11 18:30'), String(changed.notes))
+
+/* 用户在 DDL 页勾了完成，平台改名/改时间后不能被"同步"回 pending */
+db.prepare(`UPDATE tasks SET status = 'done' WHERE id = ?`).run(u3.changedIds[0])
+applyDdlUpserts(user.id, 'citel', [{ sourceKey: 'citel:cmid:9001', draft: ct1Changed }])
+const keptStatus = (db.prepare(`SELECT status FROM tasks WHERE id = ?`).get(u3.changedIds[0]) as { status: string }).status
+check('同步不覆盖用户勾选的完成状态', keptStatus === 'done', keptStatus)
+
+/* 旧版本按前缀导入的行没有 link 记录；升级后按自然键认领，不能整批重复 */
+db.prepare(`DELETE FROM ddl_import_links WHERE user_id = ? AND source_key = ?`).run(user.id, 'citel:cmid:9002')
+const claimed = applyDdlUpserts(user.id, 'citel', [{ sourceKey: 'citel:cmid:9002', draft: ct2 }])
+check('无映射时按自然键认领旧行', claimed.added === 0 && claimed.unchanged === 1, JSON.stringify(claimed))
+check('认领后仍然 4 条', countTasks() === 4, String(countTasks()))
+check(
+  '认领后补上了映射（下次就能按 cmid 更新）',
+  (db.prepare(`SELECT COUNT(*) AS c FROM ddl_import_links WHERE user_id = ? AND source_key = ?`).get(user.id, 'citel:cmid:9002') as { c: number }).c === 1
+)
+
+const rmCitel = removeImportedDdl(user.id, 'citel')
+check('取消导入删除 2 条 CITEL DDL', rmCitel === 2, String(rmCitel))
+check('只剩 2 条手建 DDL', countTasks() === 2, String(countTasks()))
+check(
+  '映射表同步清空',
+  (db.prepare(`SELECT COUNT(*) AS c FROM ddl_import_links WHERE user_id = ?`).get(user.id) as { c: number }).c === 0
+)
 
 db.close()
 rmSync(dataDir, { recursive: true, force: true })

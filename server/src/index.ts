@@ -155,10 +155,10 @@ import {
 } from './labToSchedule.js'
 import { applyLabDrafts, removeLabDrafts } from './labImport.js'
 import {
-  buildHomeworkDdlDraft, buildPhyVlabDdlDraft, DDL_SOURCE_LABEL,
+  buildCitelDdlDraft, buildHomeworkDdlDraft, buildPhyVlabDdlDraft, DDL_SOURCE_LABEL,
   type DdlDraftResult, type DdlSource, type DdlTaskDraft
 } from './ddlDraft.js'
-import { applyDdlDrafts, removeImportedDdl } from './ddlImport.js'
+import { applyDdlDrafts, applyDdlUpserts, removeImportedDdl, type DdlUpsertItem } from './ddlImport.js'
 import { campusRelayPoll, campusRelayResult, deviceRelayPoll, deviceRelayResult, relayStatus, withTransportUser } from './campusRelay.js'
 import { normalizeCourseCode } from './courseIdentity.js'
 import {
@@ -2005,6 +2005,11 @@ app.put('/api/settings', authenticate, (req, res) => {
        截断到 20 —— 前端可能传上来脏数据（旧版本、别处复制），库是最后一道闸。 */
     if ('taskTypes' in body) {
       next = { ...next, taskTypes: normalizeTaskTypeList(body.taskTypes) }
+    }
+    /* CITEL 作业自动同步开关。缺席 = 不动；只接受布尔值，脏值一律按 false 处理
+       （这是"关闭"方向的 fail-safe：宁可不自动导入，也不要在用户关掉后又被打开）。 */
+    if ('ddlAutoSyncCitel' in body) {
+      next = { ...next, ddlAutoSyncCitel: body.ddlAutoSyncCitel === true }
     }
     setSettings(userId, next)
     res.json(getSettings(userId))
@@ -5862,6 +5867,78 @@ function snapshotCacheSet(key: string, data: unknown): void {
  * 加入再抓一次」两次全量登录 —— 而物理实验 / physpace 都只对校园网开放、出口还是
  * 手机中继，成本远高于普通 HTTP 请求。
  */
+/**
+ * CITEL 作业 → DDL 的**自动同步**（用户要求"自动识别"，不需要每次手点）。
+ *
+ * ## 为什么挂在 loadPlatformSnapshot 上
+ *
+ * 它是 CITEL 数据的唯一入口：应用页首屏、强制刷新、冷启动自动更新（auto-refresh/run）
+ * 全都经过这里。挂在别处会漏掉入口 —— 用户不打开应用页就永远不同步。
+ * 缓存命中时不会走到这里（缓存里那份数据 5 分钟内已经同步过）。
+ *
+ * ## 为什么用 applyDdlUpserts 而不是 applyDdlDrafts
+ *
+ * 老师的延期会把截止时间改掉，自然键（标题+日期+时间）跟着变 → 多出一行，
+ * 旧的那行还留着。upsert 按 cmid 更新原行，DDL 就永远与平台一致。
+ *
+ * ## 失败必须静默
+ *
+ * 同步 DDL 是顺手做的事，失败不能影响"看作业"这条主链路：写库异常只落一条日志。
+ * 运维可用 `DDL_AUTO_SYNC_CITEL=0` 整体关掉（与 AUTO_REFRESH_ENABLED 同风格）。
+ */
+const DDL_AUTO_SYNC_CITEL = process.env.DDL_AUTO_SYNC_CITEL !== '0'
+/** 同一用户 60 秒内只跑一次：快照并发/连点会重复进这里，写库没必要跟着重复 */
+const citelAutoSyncAt = new Map<number, number>()
+
+function autoSyncCitelDdl(userId: number, data: unknown): void {
+  if (!DDL_AUTO_SYNC_CITEL) return
+  try {
+    /* 用户显式关掉（通常是刚点了「取消导入」）后不再自动导回。
+       undefined = 老账号/新功能默认开启，零迁移。 */
+    if (getSettings(userId).ddlAutoSyncCitel === false) return
+    const now = Date.now()
+    if (now - (citelAutoSyncAt.get(userId) ?? 0) < 60_000) return
+    citelAutoSyncAt.set(userId, now)
+
+    const tasks = ((data as { tasks?: unknown } | null)?.tasks ?? []) as {
+      id?: unknown
+      courseName?: unknown
+      title?: unknown
+      dueTime?: unknown
+      submitted?: unknown
+    }[]
+    if (!Array.isArray(tasks)) return
+
+    const todayISO = toISODate(new Date())
+    const items: DdlUpsertItem[] = []
+    for (const raw of tasks) {
+      const id = typeof raw.id === 'number' ? raw.id : null
+      const dueTime = typeof raw.dueTime === 'number' ? raw.dueTime : null
+      /* 已提交 / 没有截止时间 → 不该有 DDL（规则在 ddlDraft.ts，这里只做过滤） */
+      if (id === null || dueTime === null || raw.submitted === true) continue
+      const built = buildCitelDdlDraft({
+        id,
+        courseName: typeof raw.courseName === 'string' ? raw.courseName : '',
+        title: typeof raw.title === 'string' ? raw.title : '',
+        dueTime,
+        submitted: false
+      })
+      if (!built.draft) continue
+      /* 已经过了截止时间的作业不导入：导进去只会得到一条立刻标红的过期 DDL，
+         对"别错过提交"毫无帮助（用户想补录可用应用页的单条导入按钮）。 */
+      if (built.draft.dueDate < todayISO) continue
+      items.push({ sourceKey: `citel:cmid:${id}`, draft: built.draft })
+    }
+
+    const r = applyDdlUpserts(userId, 'citel', items)
+    if (r.added > 0 || r.updated > 0) {
+      console.log(`[ddl] citel 自动同步 user=${userId}：新增 ${r.added}，更新 ${r.updated}`)
+    }
+  } catch (err) {
+    console.warn(`[ddl] citel 自动同步失败：${err instanceof Error ? err.message : String(err)}`)
+  }
+}
+
 async function loadPlatformSnapshot(
   userId: number,
   platform: AccountPlatform,
@@ -5883,6 +5960,8 @@ async function loadPlatformSnapshot(
      出口可能是这位用户自己的手机（原生桥），见 campusRelay.ts */
   const data = await withTransportUser(userId, () => PLATFORM_FETCHERS[platform](userId, acc))
   snapshotCacheSet(key, data)
+  /* CITEL 回源成功 = 最新的作业与截止时间。顺手把它们同步成 DDL（失败静默）。 */
+  if (platform === 'citel') autoSyncCitelDdl(userId, data)
   return { data, cached: false }
 }
 
@@ -6272,7 +6351,7 @@ app.get('/api/phyvlab/assignment/:id', authenticate, requireRealUser, asyncRoute
  * 转换规则全部在 ddlDraft.ts（纯函数，可单测），落库与去重全部在 ddlImport.ts。
  * 本段只负责：取数据 → 挑要处理的条目 → 调那两个模块 → 组装响应。
  */
-const DDL_SOURCES = new Set<string>(['homework', 'phyvlab'])
+const DDL_SOURCES = new Set<string>(['homework', 'phyvlab', 'citel'])
 
 /** 一次最多处理多少条（与 add-to-schedule 的 200 对齐：再多就分批，避免长事务） */
 const DDL_IMPORT_MAX = 200
@@ -6287,12 +6366,16 @@ const DDL_IMPORT_MAX = 200
 type DdlCandidate =
   | { source: 'homework'; key: string; draft: DdlDraftResult }
   | { source: 'phyvlab'; key: string; draft: DdlDraftResult }
+  | { source: 'citel'; key: string; draft: DdlDraftResult }
 
 /**
  * 一条来源条目的**稳定键**（前端逐条按钮与批量导入共用）。
  *
- * 课程平台作业用 `upId`（平台内唯一）；物理在线用 `activity.id`。
+ * 课程平台作业用 `upId`（平台内唯一）；物理在线用 `activity.id`；
+ * CITEL 用 Moodle 模块 id（cmid）。
  * 不用标题：同名作业（"第一次作业"在多个课程里都有）会互相盖掉。
+ *
+ * ⚠️ 前缀（hw: / pv: / ct:）必须与 web/src/api.ts 的 ddlItemKey 逐字一致。
  */
 function homeworkKey(h: { upId: number }): string {
   return `hw:${h.upId}`
@@ -6300,6 +6383,10 @@ function homeworkKey(h: { upId: number }): string {
 
 function phyvlabKey(a: { id: number }): string {
   return `pv:${a.id}`
+}
+
+function citelKey(t: { id: number }): string {
+  return `ct:${t.id}`
 }
 
 /**
@@ -6319,6 +6406,8 @@ async function collectDdlDrafts(
   includePast: boolean
 ): Promise<{
   drafts: DdlTaskDraft[]
+  /** 与 drafts 一一对应、带上平台稳定键的副本（CITEL 走 upsert 时需要） */
+  items: DdlUpsertItem[]
   scanned: number
   handled: string[]
   /** 真正生成了草稿的键（前端据此显示「✓ 已有 DDL」；不含转换失败的） */
@@ -6327,6 +6416,7 @@ async function collectDdlDrafts(
   cached: boolean
 }> {
   const drafts: DdlTaskDraft[] = []
+  const items: DdlUpsertItem[] = []
   const handled: string[] = []
   const keys: string[] = []
   const unresolved: { title: string; reason: string }[] = []
@@ -6341,6 +6431,7 @@ async function collectDdlDrafts(
     handled.push(candidate.key)
     if (candidate.draft.draft) {
       drafts.push(candidate.draft.draft)
+      items.push({ sourceKey: candidate.key, draft: candidate.draft.draft })
       keys.push(candidate.key)
     } else {
       unresolved.push({ title, reason: candidate.draft.reason })
@@ -6355,7 +6446,7 @@ async function collectDdlDrafts(
     for (const h of items) {
       push({ source: 'homework', key: homeworkKey(h), draft: buildHomeworkDdlDraft(h) }, h.title)
     }
-  } else {
+  } else if (source === 'phyvlab') {
     const snap = await loadPlatformSnapshot(userId, 'phyvlab', false)
     cached = snap.cached
     const data = (snap.data ?? {}) as { activities?: unknown }
@@ -6369,9 +6460,30 @@ async function collectDdlDrafts(
     for (const a of activities) {
       push({ source: 'phyvlab', key: phyvlabKey(a), draft: buildPhyVlabDdlDraft(a) }, a.title)
     }
+  } else {
+    /* CITEL 走平台快照（服务端 5 分钟 TTL）。快照回源成功时其实已经自动同步过一遍
+       （见 loadPlatformSnapshot 的 autoSyncCitelDdl），这里通常只会得到"已存在" ——
+       但手动入口仍要保留：用户可能关掉了自动同步，或者刚才那次自动同步失败了。 */
+    const snap = await loadPlatformSnapshot(userId, 'citel', false)
+    cached = snap.cached
+    const data = (snap.data ?? {}) as { tasks?: unknown }
+    const tasks = (Array.isArray(data.tasks) ? data.tasks : []) as {
+      id: number
+      courseName: string
+      title: string
+      dueTime: number | null
+      submitted: boolean
+    }[]
+    scanned = tasks.length
+    for (const t of tasks) {
+      /* 已提交的作业不生成 DDL，也**不放进 unresolved** ——
+         它们不是"转换失败"，列出来只会让用户以为导入漏了东西。 */
+      if (t.submitted) continue
+      push({ source: 'citel', key: citelKey(t), draft: buildCitelDdlDraft(t) }, t.title)
+    }
   }
 
-  return { drafts, scanned, handled, keys, unresolved, cached }
+  return { drafts, items, scanned, handled, keys, unresolved, cached }
 }
 
 /**
@@ -6385,7 +6497,7 @@ async function collectDdlDrafts(
 app.post('/api/ddl/import', authenticate, requireRealUser, asyncRoute(async (req, res) => {
   const rawSource = String((req.body ?? {}).source ?? '')
   try {
-    if (!DDL_SOURCES.has(rawSource)) throw new HttpError(400, 'source 只能是 homework / phyvlab')
+    if (!DDL_SOURCES.has(rawSource)) throw new HttpError(400, 'source 只能是 homework / phyvlab / citel')
     const source = rawSource as DdlSource
     const userId = uid(req)
     const body = (req.body ?? {}) as Record<string, unknown>
@@ -6397,8 +6509,14 @@ app.post('/api/ddl/import', authenticate, requireRealUser, asyncRoute(async (req
     }
 
     const found = await collectDdlDrafts(userId, source, wanted, body.includePast === true)
-    /* 落库（单事务 + 按自然键去重）在 ddlImport.ts */
-    const written = applyDdlDrafts(userId, found.drafts)
+    /* 落库在 ddlImport.ts，两个来源的语义不同：
+       - CITEL 走 upsert：ddl_import_links 记着 cmid，老师延期时**更新原行**
+         （否则「标题+日期+时间」的自然键会变成新增一条，旧的过期条目留在列表里）；
+       - 作业平台 / 物理在线的截止时间不会变，沿用自然键去重，行为保持不变。 */
+    const upserted = source === 'citel' ? applyDdlUpserts(userId, 'citel', found.items) : null
+    const written = upserted
+      ? { added: upserted.added, skipped: upserted.unchanged }
+      : applyDdlDrafts(userId, found.drafts)
 
     res.json({
       ok: true,
@@ -6408,6 +6526,10 @@ app.post('/api/ddl/import', authenticate, requireRealUser, asyncRoute(async (req
       scanned: found.scanned,
       handled: found.handled.length,
       added: written.added,
+      /** 仅 CITEL 会大于 0：平台改了截止时间，原 DDL 被就地更新 */
+      updated: upserted?.updated ?? 0,
+      /** 新增 + 被更新的 task id（前端只给这些条目补系统日历） */
+      changedIds: upserted?.changedIds ?? [],
       skipped: written.skipped,
       unresolved: found.unresolved,
       /*
@@ -6436,8 +6558,14 @@ app.post('/api/ddl/import', authenticate, requireRealUser, asyncRoute(async (req
 app.post('/api/ddl/import/remove', authenticate, requireRealUser, (req, res) => {
   const rawSource = String((req.body ?? {}).source ?? '')
   try {
-    if (!DDL_SOURCES.has(rawSource)) throw new HttpError(400, 'source 只能是 homework / phyvlab')
-    const removed = removeImportedDdl(uid(req), rawSource as DdlSource)
+    if (!DDL_SOURCES.has(rawSource)) throw new HttpError(400, 'source 只能是 homework / phyvlab / citel')
+    const userId = uid(req)
+    const removed = removeImportedDdl(userId, rawSource as DdlSource)
+    if (rawSource === 'citel') {
+      /* 关键：不关自动同步的话，下一次快照回源会把刚删掉的又导回来，
+         用户会觉得「取消导入」是坏的。重新开启由 CITEL 页的开关显式完成。 */
+      setSettings(userId, { ...getSettings(userId), ddlAutoSyncCitel: false })
+    }
     res.json({ ok: true, source: rawSource, removed })
   } catch (err) {
     fail(res, err)

@@ -39,6 +39,9 @@ export interface DdlAddNotice {
  */
 export function describeDdlImportResult(r: DdlImportResult): DdlAddNotice {
   let text = r.added > 0 ? `DDL 新增 ${r.added} 条` : 'DDL 无新增'
+  /* CITEL 的截止时间会被老师改（延期），这时不是"新增"而是"原条目已更新" ——
+     必须单独说，否则用户看 DDL 日期变了却不知道为什么。 */
+  if ((r.updated ?? 0) > 0) text += `；${r.updated} 条截止时间已同步更新`
   if (r.skipped > 0) text += `；${r.skipped} 条已存在，已跳过`
 
   if (r.unresolved.length > 0) {
@@ -187,7 +190,16 @@ export function DdlImportAllBar({ importer, count }: { importer: DdlImporter; co
  * 要手动重建整份清单。所以先展开一条说明，写清匹配规则（只删以「课程平台作业 · 」
  * 这类前缀开头的条目，自己手建的 DDL 不受影响），再点确定才执行。
  */
-export function DdlRemoveBar({ importer, source }: { importer: DdlImporter; source: DdlSource }) {
+export function DdlRemoveBar({
+  importer,
+  source,
+  onRemoved
+}: {
+  importer: DdlImporter
+  source: DdlSource
+  /** 移除完成（或失败）后回调。调用方据此重新读权威状态，而不是猜结果 */
+  onRemoved?: () => void
+}) {
   const [confirming, setConfirming] = useState(false)
   const busy = importer.busy === 'remove'
   const label = DDL_SOURCE_LABEL[source]
@@ -211,14 +223,19 @@ export function DdlRemoveBar({ importer, source }: { importer: DdlImporter; sour
   return (
     <div className="lab-remove-bar is-confirming">
       <span className="lab-remove-warn">
-        将删除所有以「{label} · 」开头的 DDL（自己手动添加的不受影响）。确定移除吗？
+        将删除所有以「{label} · 」开头的 DDL（自己手动添加的不受影响）。
+        {source === 'citel' && '同时会关闭 CITEL 自动同步，避免刚删完又被刷新导回来（需要时可在页面上方重新打开）。'}
+        确定移除吗？
       </span>
       <button
         type="button"
         className="btn btn-danger btn-sm"
         disabled={busy}
         onClick={() => {
-          void importer.remove('remove').finally(() => setConfirming(false))
+          void importer
+            .remove('remove')
+            .then(() => onRemoved?.())
+            .finally(() => setConfirming(false))
         }}
       >
         {busy ? '移除中…' : '确定移除'}

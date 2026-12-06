@@ -522,6 +522,8 @@ export function updateSettings(body: {
    * 服务端会再按长度/字符集/去重/上限归一化一遍，前端不做防御性裁剪。
    */
   taskTypes?: string[];
+  /** CITEL 作业自动同步为 DDL；缺席 = 不动它 */
+  ddlAutoSyncCitel?: boolean;
 }): Promise<Settings> {
   return request<Settings>('/api/settings', { method: 'PUT', body: JSON.stringify(body) });
 }
@@ -2264,11 +2266,13 @@ export function getPhyVlabAssignmentDetail(activityId: number, signal?: AbortSig
  * 「导入 DDL」支持的两个来源。
  * 与 AccountPlatform 无关（课内作业来自本地快照、不需要绑账号），故另起一套。
  */
-export type DdlSource = 'homework' | 'phyvlab'
+export type DdlSource = 'homework' | 'phyvlab' | 'citel'
 
 export const DDL_SOURCE_LABEL: Record<DdlSource, string> = {
   homework: '课程平台作业',
-  phyvlab: '物理在线'
+  phyvlab: '物理在线',
+  /* 与 server/src/ddlDraft.ts 逐字一致：前缀也是「取消导入」的匹配依据 */
+  citel: 'CITEL 作业'
 }
 
 /**
@@ -2278,7 +2282,9 @@ export const DDL_SOURCE_LABEL: Record<DdlSource, string> = {
  * 不一致的表现是"逐条按钮点了没反应"（服务端按 items 过滤时一条都匹配不上）。
  */
 export function ddlItemKey(source: DdlSource, id: number): string {
-  return source === 'homework' ? `hw:${id}` : `pv:${id}`
+  if (source === 'homework') return `hw:${id}`
+  if (source === 'phyvlab') return `pv:${id}`
+  return `ct:${id}`
 }
 
 export interface DdlImportInput {
@@ -2300,6 +2306,10 @@ export interface DdlImportResult {
   /** 本次实际处理（命中 items 且在时间范围内）的条数 */
   handled: number
   added: number
+  /** 仅 CITEL 会大于 0：平台改了截止时间，原 DDL 被就地更新（不会多出一条） */
+  updated?: number
+  /** 新增或被更新的任务 id（前端只给这些补系统日历） */
+  changedIds?: number[]
   /** 已存在而跳过的条数（重复点按钮不会产生重复 DDL） */
   skipped: number
   /** 转换不出 DDL 的条目（平台没给截止时间 / 时间无法识别），附原因 */

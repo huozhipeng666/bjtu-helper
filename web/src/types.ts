@@ -210,6 +210,8 @@ export interface Settings {
    * 服务端 normalizeSettings 会把它归一化，因此这里声明成可选 —— 老账号读出来是 []。
    */
   taskTypes?: string[];
+  /** CITEL 作业自动同步为 DDL（缺省视为开启） */
+  ddlAutoSyncCitel?: boolean;
 }
 
 export type WeekType = 'all' | 'odd' | 'even';

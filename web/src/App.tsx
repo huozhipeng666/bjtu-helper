@@ -26,6 +26,8 @@ import { findEntry } from './lib/appRegistry'
 import { hasWidgetBridge, pushWidgetSnapshot } from './lib/widgetBridge'
 import { createNotifySyncScheduler } from './lib/notifySync'
 import { cancelAllNotifications, hasNotifyBridge } from './lib/notifyBridge'
+import { createCalendarSyncScheduler } from './lib/calendarSync'
+import { hasNativeCalendarBridge } from './lib/calendarBridge'
 import { readUserSnapshot, writeUserSnapshot, clearUserSnapshot, pruneUserSnapshots } from './lib/userCache'
 import { purgeApiCaches } from './lib/privacyCache'
 /* 会话作用域同步（评审 S-01/S-05）：SW 的离线缓存按身份分桶，桶键只能由页面告知。 */
@@ -504,6 +506,24 @@ export default function App() {
     scheduler.schedule()
     return () => scheduler.dispose()
   }, [notifyUserId, refreshKey])
+
+  /* ---------------- DDL → 系统日历（原生 WebView 壳） ----------------
+
+     为什么放在 App 层而不是 DDL 页：CITEL 作业是**服务端自动导入**的，
+     用户可能压根没打开 DDL 页。日历事件属于"写一次就长期生效"的东西，
+     必须在任何一次数据变更后统一补齐。
+
+     与通知排程是两个独立能力：
+       · 通知 = BjtuNotify 桥的闹钟，需要用户在「手机通知」里打开开关；
+       · 日历 = BjtuCalendar 桥的事件，仅在**已授权**时静默写（自动流程不弹授权框）。
+     两者都挂 refreshKey，所以一次导入会同时刷新两份提醒。 */
+  const calendarUserId = user?.id
+  useEffect(() => {
+    if (calendarUserId === undefined || !hasNativeCalendarBridge()) return
+    const scheduler = createCalendarSyncScheduler()
+    scheduler.schedule()
+    return () => scheduler.dispose()
+  }, [calendarUserId, refreshKey])
 
   /* 新版本已接管：提示用户刷新（懒加载 chunk 换名后，旧页面可能拉到不存在的文件） */
   useEffect(() => {

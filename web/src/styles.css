@@ -3221,6 +3221,15 @@ html[data-scrolling] .glass-nav {
   color: var(--text-3);
 }
 
+/* 网页端的 .ics 批量导出入口：说明文字在前、按钮在后，
+   窄屏下允许换行，避免把按钮挤出容器（与 .lab-add-all 同一套排版思路）。 */
+.ddl-cal-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
 /* 列表里的「加入日历」按钮：加过之后图标点亮，避免用户反复点 */
 .cal-btn.is-in {
   color: var(--accent-2);
@@ -11618,6 +11627,23 @@ a.plat-task-title:hover {
 
 .plat-task-actions {
   margin-top: 8px;
+}
+
+/* CITEL 作业 → DDL 的自动同步开关与说明。
+   开关用现有的 .sw（见 Switch.tsx），这里只负责排版；
+   说明紧跟开关而不是塞进页尾的 app-hint：用户要先知道"自动开着"，
+   再决定用不用下面的手动兜底按钮。 */
+.citel-ddl-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.citel-ddl-hint {
+  margin: 0 0 12px;
 }
 
 /* ==================== 实验 → 课表 / DDL ====================

@@ -375,6 +375,38 @@ CREATE TABLE IF NOT EXISTS tasks (
   done_at TEXT
 );
 
+/**
+ * 「平台条目 → DDL 行」的映射（目前只有 CITEL 作业在用）。
+ *
+ * ## 为什么需要这张表，而不是沿用 tasks 的「标题+日期+时间」自然键去重
+ *
+ * 作业导入的语义有两层：
+ *   ① 同一条作业重复导入 → 不能多出一行（自然键去重已能满足）；
+ *   ② 同一条作业在平台上**改了截止时间** → 应当更新原来那一行（自然键做不到，
+ *      因为键里就含日期和时间，改时间等于换了一个键，结果是多出一行旧的过期 DDL）。
+ *
+ * ② 是「DDL 必须严格跟随平台截止时间」的必然要求：学生看到两条同名作业、
+ * 一条已经过期，会以为其中一条是真的。
+ *
+ * ## 为什么不给 tasks 加 source/source_key 列
+ *
+ * tasks 里已经有大量存量行（手建的、作业平台导入的、实验导入的），加列后它们一律是
+ * NULL —— 而 NULL 既不能证明"不是导入的"，也不能证明是哪条作业，回溯不了。
+ * 独立一张表则是干净的新增：没记录过的行就是"没有来源信息"，语义明确。
+ * 外键 ON DELETE CASCADE：删 DDL 时映射自动消失，不会留孤儿。
+ *
+ * source_key 形如 'citel:cmid:<模块 id>'，由 index.ts 统一构造，服务端唯一权威。
+ */
+CREATE TABLE IF NOT EXISTS ddl_import_links (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  source_key TEXT NOT NULL,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, source, source_key)
+);
+
 /** 考务（考试安排）：来源可为教务系统抓取或手动添加 */
 CREATE TABLE IF NOT EXISTS exams (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -11,6 +11,7 @@
 import {
   DDL_SOURCE_LABEL,
   DDL_TITLE_SEP,
+  buildCitelDdlDraft,
   buildHomeworkDdlDraft,
   buildPhyVlabDdlDraft,
   ddlDedupeKey,
@@ -34,15 +35,27 @@ function check(name: string, cond: boolean, detail = '') {
 }
 
 /** epoch 秒 → 指定 UTC+8 墙上时间对应的那一秒 */
-function secOfLocal(y: number, m: number, d: number, hh = 0, mm = 0): number {
-  return Math.floor(Date.UTC(y, m - 1, d, hh, mm) / 1000) - 8 * 3600
+function secOfLocal(y: number, m: number, d: number, hh = 0, mm = 0, ss = 0): number {
+  return Math.floor(Date.UTC(y, m - 1, d, hh, mm, ss) / 1000) - 8 * 3600
 }
 
 console.log('\n▶ 标题与前缀')
-check('来源中文名', DDL_SOURCE_LABEL.homework === '课程平台作业' && DDL_SOURCE_LABEL.phyvlab === '物理在线')
+check(
+  '来源中文名',
+  DDL_SOURCE_LABEL.homework === '课程平台作业' &&
+    DDL_SOURCE_LABEL.phyvlab === '物理在线' &&
+    DDL_SOURCE_LABEL.citel === 'CITEL 作业'
+)
 check('分隔符是「 · 」', DDL_TITLE_SEP === ' · ')
 check('作业前缀', ddlTitlePrefix('homework') === '课程平台作业 · ', JSON.stringify(ddlTitlePrefix('homework')))
 check('物理在线前缀', ddlTitlePrefix('phyvlab') === '物理在线 · ', JSON.stringify(ddlTitlePrefix('phyvlab')))
+check('CITEL 前缀', ddlTitlePrefix('citel') === 'CITEL 作业 · ', JSON.stringify(ddlTitlePrefix('citel')))
+check(
+  '三个来源的前缀互不为前缀（取消导入按前缀反查，不能误伤）',
+  !ddlTitlePrefix('citel').startsWith(ddlTitlePrefix('homework')) &&
+    !ddlTitlePrefix('homework').startsWith(ddlTitlePrefix('citel')) &&
+    !ddlTitlePrefix('phyvlab').startsWith(ddlTitlePrefix('homework'))
+)
 check(
   '三段标题：来源 · 课程 · 作业',
   ddlTitle('homework', '高等数学', '第一次作业') === '课程平台作业 · 高等数学 · 第一次作业',
@@ -110,6 +123,33 @@ if (pv.draft) {
 const pvNoDue = buildPhyVlabDdlDraft({ courseName: '大学物理实验', title: '实验一', dueTimestamp: null })
 check('dueTimestamp = null → 不生成草稿', pvNoDue.draft === null, JSON.stringify(pvNoDue))
 check('并给出原因', pvNoDue.draft === null && pvNoDue.reason.includes('截止'), pvNoDue.draft === null ? pvNoDue.reason : '')
+
+console.log('\n▶ CITEL（Moodle）作业的草稿')
+const ctBase = {
+  id: 12345,
+  courseName: '数据结构',
+  title: '第三次编程作业',
+  submitted: false
+}
+const ct = buildCitelDdlDraft({ ...ctBase, dueTime: secOfLocal(2026, 12, 5, 23, 59) })
+check('生成成功', !!ct.draft, JSON.stringify(ct))
+if (ct.draft) {
+  check('标题三段', ct.draft.title === 'CITEL 作业 · 数据结构 · 第三次编程作业', ct.draft.title)
+  check('类型 homework', ct.draft.type === 'homework', ct.draft.type)
+  check(
+    '严格取平台截止时间（UTC+8 墙上时间，不偏 8 小时）',
+    ct.draft.dueDate === '2026-12-05' && ct.draft.dueTime === '23:59',
+    `${ct.draft.dueDate} ${ct.draft.dueTime}`
+  )
+  check('备注带来源与平台 id（便于定位改时间的作业）', ct.draft.notes.includes('CITEL') && ct.draft.notes.includes('12345'), ct.draft.notes)
+}
+const ctSeconds = buildCitelDdlDraft({ ...ctBase, dueTime: secOfLocal(2026, 12, 5, 23, 59, 59) })
+check('带秒的截止时间截到分钟（只提前、不推后）', ctSeconds.draft?.dueTime === '23:59', ctSeconds.draft?.dueTime ?? 'null')
+const ctSubmitted = buildCitelDdlDraft({ ...ctBase, dueTime: secOfLocal(2026, 12, 5, 23, 59), submitted: true })
+check('已提交 → 不生成 DDL', ctSubmitted.draft === null, JSON.stringify(ctSubmitted))
+const ctNoDue = buildCitelDdlDraft({ ...ctBase, dueTime: null })
+check('平台没给截止时间 → 不生成 DDL', ctNoDue.draft === null, JSON.stringify(ctNoDue))
+check('并给出原因', ctNoDue.draft === null && ctNoDue.reason.includes('截止'), ctNoDue.draft === null ? ctNoDue.reason : '')
 
 console.log('\n▶ 去重键')
 const a = buildHomeworkDdlDraft({ courseName: '高等数学', title: '第一次作业', endTime: '2026-10-07 23:00:00', homeworkType: 0 })
