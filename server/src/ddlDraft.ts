@@ -21,7 +21,11 @@
  */
 import type { Priority, TaskType } from './types.js'
 
-/** 支持「导入 DDL」的三个来源。与 AccountPlatform 无关，故另起一套。 */
+/**
+ * 支持「导入 DDL」的来源。与 AccountPlatform 无关，故另起一套。
+ * citel 于 2026-12-02 加入（CITEL 作业转 DDL），2026-12-06 起启动后台同步
+ * 也会顺带把 CITEL 作业转成 DDL。
+ */
 export type DdlSource = 'homework' | 'phyvlab' | 'citel'
 
 /** 来源中文名（用于 DDL 标题前缀，让用户在 DDL 列表里一眼看出这是导入的） */
@@ -75,6 +79,18 @@ export interface DdlTaskDraft {
   dueTime: string
   priority: Priority
   notes: string
+  /**
+   * 外部来源关联键（2026-12-06）：`homework:<id>` / `phyvlab:<id>` / `citel:<id>`。
+   * 自动同步靠它精准定位"平台已提交 → 该自动完成哪条 DDL"；手动导入也写上，
+   * 让「取消导入」能优先按来源键删，而不是只靠标题前缀猜。
+   * 空串/未传 = 无可靠来源 id（存量草稿、用户手动建的 DDL）。
+   */
+  sourceKey?: string
+}
+
+/** 外部来源键的统一构造，避免各处格式漂移 */
+export function ddlSourceKey(source: DdlSource, id: string | number): string {
+  return `${source}:${String(id)}`
 }
 
 /** DDL 去重键：标题 + 日期 + 时间（与 labToSchedule.taskDedupeKey 同一个定义） */

@@ -186,6 +186,19 @@ export type ExamInput = {
 /**
  * 写入一条考试。同 (用户, 科目, 日期, 开始时间) 视为同一场考试，冲突时更新
  * 考场/座位/备注，避免重复抓取产生多行。
+ *
+ * ## 为什么 ON CONFLICT 刻意**不**更新 source
+ *
+ * `exams` 的唯一键是 `(user_id, course_name, exam_date, start_time)`，不含 source。
+ * 于是「用户手动添加的考试」与「教务抓回的同名同日同时段考试」会撞在同一个唯一键上。
+ * 早期版本在这里写了 `source = excluded.source`，导致教务同步把手动的记录改成
+ * `source='mis'` —— 而 `replaceMisExams` 正是按 `source='mis'` 做局部替换删除的，
+ * 于是**用户手动添加的考试在第二轮同步时被静默删掉**（第一轮只是被改了 source，
+ * 看起来一切正常）。
+ *
+ * 保留原值是唯一安全的选择：谁的记录就是谁的来源，教务同步只能刷新教务自己的字段
+ * （结束时间/考场/座位/备注）。若一条手动记录需要变成教务来源，应由用户显式删除
+ * 后重新同步，而不是被同步悄悄改写。
  */
 export function createExam(userId: number, input: ExamInput): Exam {
   const info = db
@@ -194,7 +207,7 @@ export function createExam(userId: number, input: ExamInput): Exam {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (user_id, course_name, exam_date, start_time)
        DO UPDATE SET end_time = excluded.end_time, location = excluded.location,
-                     seat = excluded.seat, note = excluded.note, source = excluded.source`
+                     seat = excluded.seat, note = excluded.note`
     )
     .run(
       userId,
@@ -294,15 +307,36 @@ export function examToTask(userId: number, examId: number): { taskId: number; cr
 }
 
 /**
- * 整表覆盖导入考试（事务：先删后插）。
+ * 教务来源的考试整表替换（事务：先删后插），**保留用户手动添加的考试**。
  * createDdl = true 时为每场考试自动生成/复用一条 DDL，实现「抓完自动设置 DDL」。
+ *
+ * ## 为什么只删 source='mis'（2026-12-06 修）
+ *
+ * 早期版本是 `DELETE FROM exams WHERE user_id = ?` 无条件全删。唯一调用点是
+ * `/api/exams/import`（前端 `ExamMisImport` 的「从教务导入考试」），导入的是教务
+ * 抓回的 rows —— 于是**用户自己手动添加的考试（source='manual'）在每次导入时被
+ * 静默删光**。用户不会收到任何提示，只是发现"我加的那场考试不见了"。
+ *
+ * 手动考试是用户自己的数据，任何自动同步都不该动它。所以删除范围收窄到教务来源。
+ *
+ * ## 为什么要先捞出旧的 task_id 映射
+ *
+ * `exams.task_id` 指向「一键转 DDL」生成的任务，`ON DELETE SET NULL` 会在删行时
+ * 把它置空。不先记录映射的话，重新插入的新行拿不到 task_id，`examToTask` 会以为
+ * "还没转过 DDL"而**新建一条重复的考试 DDL**。所以删之前按唯一键记下映射，插完再回填。
+ *
+ * 注：即使不依赖 task_id，`examToTask` 内部还有一层按 `(courseName, examDate)`
+ * 的 `findExamTask` 兜底复用；保留映射只是让"同一次考试换了个 id"也能稳定复用，
+ * 不必依赖课程名恰好没变。
  */
 export function replaceExams(
   userId: number,
   rows: ExamInput[],
   opts: { createDdl: boolean } = { createDdl: false }
 ): { deleted: number; imported: number; taskCreated: number; taskReused: number; exams: Exam[] } {
-  const deleted = (db.prepare(`SELECT COUNT(*) AS c FROM exams WHERE user_id = ?`).get(userId) as { c: number }).c
+  const deleted = (
+    db.prepare(`SELECT COUNT(*) AS c FROM exams WHERE user_id = ? AND source = 'mis'`).get(userId) as { c: number }
+  ).c
   let taskCreated = 0
   let taskReused = 0
 
@@ -311,12 +345,39 @@ export function replaceExams(
      "cannot start a transaction within a transaction"，且没人能看出问题在哪。
      tx() 用的是 BEGIN IMMEDIATE（立即拿写锁），比裸 BEGIN 更早暴露锁冲突。 */
   tx(() => {
-    db.prepare(`DELETE FROM exams WHERE user_id = ?`).run(userId)
+    /* 删之前记下「唯一键 → task_id」，插入后按唯一键回填，避免重复生成考试 DDL。
+       只记非空的：task_id 为 NULL 的行本来就没有可复用的任务。 */
+    const prevTasks = new Map<string, number>()
+    const prevRows = db
+      .prepare(
+        `SELECT course_name, exam_date, start_time, task_id FROM exams
+         WHERE user_id = ? AND source = 'mis' AND task_id IS NOT NULL`
+      )
+      .all(userId) as unknown as { course_name: string; exam_date: string; start_time: string; task_id: number }[]
+    for (const p of prevRows) {
+      prevTasks.set(`${p.course_name}|${p.exam_date}|${p.start_time}`, p.task_id)
+    }
+
+    db.prepare(`DELETE FROM exams WHERE user_id = ? AND source = 'mis'`).run(userId)
     for (const r of rows) {
-      createExam(userId, { ...r, source: r.source ?? 'mis' })
+      const exam = createExam(userId, { ...r, source: r.source ?? 'mis' })
+      const prevTaskId = prevTasks.get(`${exam.courseName}|${exam.examDate}|${exam.startTime}`)
+      /* 只在任务仍然存在时回填：任务可能已被用户删除，此时留 NULL 让 examToTask
+         按需重建，而不是把外键指向一个不存在的 id。 */
+      if (prevTaskId !== undefined) {
+        const alive = db.prepare(`SELECT id FROM tasks WHERE id = ? AND user_id = ?`).get(prevTaskId, userId) as
+          | { id: number }
+          | undefined
+        if (alive) {
+          db.prepare(`UPDATE exams SET task_id = ? WHERE id = ? AND user_id = ?`).run(prevTaskId, exam.id, userId)
+        }
+      }
     }
     if (opts.createDdl) {
+      /* 只为教务来源生成 DDL：手动考试是否转 DDL 由用户自己点「一键转 DDL」决定，
+         自动导入不该替用户做这个决定。 */
       for (const e of listExams(userId)) {
+        if (e.source !== 'mis') continue
         const r = examToTask(userId, e.id)
         if (!r) continue
         if (r.created) taskCreated++

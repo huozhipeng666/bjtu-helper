@@ -10,7 +10,7 @@
  */
 import { request } from '../api'
 
-export type AutoSource = 'mis' | 'citel' | 'phyvlab' | 'physicslab' | 'phydemo'
+export type AutoSource = 'mis' | 'exams' | 'mailbox' | 'citel' | 'phyvlab' | 'physicslab' | 'phydemo'
 export type AutoStateKind = 'IDLE' | 'FRESH' | 'STALE' | 'UPDATING'
 
 export interface AutoSourceState {
@@ -18,12 +18,19 @@ export interface AutoSourceState {
   label: string
   state: AutoStateKind
   bound: boolean
-  /** 物理在线：只可手动更新，不参与自动轮次与陈旧提示 */
+  /** 物理在线：产品语义上只可手动更新，不参与自动轮次与陈旧提示 */
   manualOnly: boolean
+  /** 启动轮次会探测一次（命中人机验证则静默跳过），与 manualOnly 是两个独立概念 */
+  probeOnStartup?: boolean
   lastSuccessAt: number | null
   consecutiveFailures: number
   circuitUntil: number | null
   lastFailKind: string | null
+  /** 最近一次静默跳过原因：captcha_required / mis_expired（不计失败，只用于详情提示） */
+  lastSkipReason?: string | null
+  /** 3 小时冷却结束时间；前端用它显示"下次可同步时间" */
+  nextAllowedAt?: number | null
+  inCooldown?: boolean
   stale: boolean
 }
 
@@ -31,6 +38,7 @@ export interface AutoRefreshStateResponse {
   ok: boolean
   enabled: boolean
   minIntervalMs: number
+  hasMisSession?: boolean
   states: AutoSourceState[]
   staleIds: AutoSource[]
 }
@@ -121,13 +129,18 @@ export function getAutoRefreshState(): Promise<AutoRefreshStateResponse> {
 
 /** 一轮更新。自动触发不传参数；手动入口传 force + target。 */
 export function runAutoRefresh(opts: { force?: boolean; target?: string } = {}): Promise<AutoRefreshRunResult> {
-  /* 自动轮次最多 5 个来源并行、每个 30s 超时；60s 足够覆盖最慢路径，
-     又不至于让一个上游故障把请求挂到浏览器默认上限。 */
+  /* 自动轮次最多 7 个来源并行、每个 30s 超时；mis_group 串行会稍长，
+     90s 足够覆盖最慢路径，又不至于让一个上游故障把请求挂到浏览器默认上限。 */
   return request<AutoRefreshRunResult>('/api/auto-refresh/run', {
     method: 'POST',
     body: JSON.stringify(opts),
-    timeoutMs: 60_000
+    timeoutMs: 90_000
   })
+}
+
+/** 页面刷新/新标签打开时取回服务端 3 小时快照，填充本地暖快照 */
+export function getWarmSnapshots(): Promise<{ ok: boolean; snapshots: Record<string, unknown> }> {
+  return request<{ ok: boolean; snapshots: Record<string, unknown> }>('/api/auto-refresh/warm')
 }
 
 /** 进入应用时读未读报告。GET 只读不清，保证提示条真正渲染后仍能显示。 */
@@ -142,15 +155,19 @@ export function markAutoRefreshReportRead(reportId: number): Promise<{ ok: boole
   })
 }
 
-/* ---------------- 自动轮次快照的一次性交接 ----------------
+/* ---------------- 启动同步快照的可重复交接 ----------------
  *
- * 为什么要放在模块内存而不是 localStorage：
+ * 为什么放在模块内存而不是 localStorage：
  *   - 快照里是作业/实验数据，落本地等于多存一份用户隐私；
- *   - 交接只服务于"这一轮更新 → 紧接着点开应用"的短窗口，刷新页面后
- *     服务端 5 分钟缓存仍然可用，不需要本地副本。
- * 取走即删：用户点「强制刷新」时必须真的回源，不能一直吃这份预热数据。 */
-const WARM_SNAPSHOT_TTL_MS = 5 * 60 * 1000
-const CLIENT_AUTO_SOURCES: readonly string[] = ['mis', 'citel', 'phyvlab', 'physicslab', 'phydemo']
+ *   - 服务端有 3 小时持久化快照且 /api/auto-refresh/warm 可取回，
+ *     所以刷新页面后也能重新填满这里，不需要本地副本。
+ *
+ * 2026-12-06 改为 peek（读后不删）：方案要求 3 小时内反复点进同一应用都秒开。
+ * 强制刷新走应用页自己的 force 通道，不受这份暖快照影响。 */
+const WARM_SNAPSHOT_TTL_MS = 3 * 60 * 60 * 1000
+const CLIENT_AUTO_SOURCES: readonly string[] = [
+  'mis', 'exams', 'mailbox', 'citel', 'phyvlab', 'physicslab', 'phydemo'
+]
 interface WarmSnapshot { data: unknown; at: number }
 const warmSnapshots = new Map<AutoSource, WarmSnapshot>()
 
@@ -163,13 +180,22 @@ export function stashWarmSnapshots(snapshots?: Record<string, unknown>): void {
   }
 }
 
-/** 应用页首屏取一次；超时或已取过返回 undefined，调用方照常走接口。 */
-export function takeWarmSnapshot<T>(source: AutoSource): T | undefined {
+/** 应用页首屏读快照（**读后不删**）；超时返回 undefined，调用方照常走接口。 */
+export function peekWarmSnapshot<T>(source: AutoSource): T | undefined {
   const hit = warmSnapshots.get(source)
   if (!hit) return undefined
-  warmSnapshots.delete(source)
-  if (Date.now() - hit.at > WARM_SNAPSHOT_TTL_MS) return undefined
+  if (Date.now() - hit.at > WARM_SNAPSHOT_TTL_MS) {
+    warmSnapshots.delete(source)
+    return undefined
+  }
   return hit.data as T
+}
+
+/** 兼容旧调用点：一次性取走（退出登录/切换账号时用） */
+export function takeWarmSnapshot<T>(source: AutoSource): T | undefined {
+  const hit = peekWarmSnapshot<T>(source)
+  warmSnapshots.delete(source)
+  return hit
 }
 
 export function clearWarmSnapshots(): void {

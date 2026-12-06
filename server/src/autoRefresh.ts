@@ -19,11 +19,21 @@ import { type AccountPlatform } from './independentAccounts.js'
 import { PlatformError } from './platformHttp.js'
 import { MisError } from './misError.js'
 
-export type AutoSource = 'mis' | AccountPlatform
+/**
+ * 启动后台同步覆盖的 7 个来源。
+ *
+ * 为什么把 exams / mailbox 也做成独立来源（2026-12-06）：
+ *   它们和 mis 一样依赖同一个 MisSession，但失败边界不同——考试可能"教务尚未公布"
+ *   （空结果不该算失败），邮箱可能只是摘要拉取超时。拆成独立来源后，一个来源的
+ *   失败不会污染另外两个的 3 小时冷却，前端详情浮层也能逐项显示"哪个没同步成功"。
+ */
+export type AutoSource = 'mis' | 'exams' | 'mailbox' | AccountPlatform
 export type AutoState = 'IDLE' | 'FRESH' | 'STALE' | 'UPDATING'
 export type FailKind = 'timeout' | 'rate_limited' | 'parse_error' | 'credential_invalid' | 'network' | 'unavailable'
 
-export const AUTO_SOURCES: readonly AutoSource[] = ['mis', 'citel', 'phyvlab', 'physicslab', 'phydemo']
+export const AUTO_SOURCES: readonly AutoSource[] = [
+  'mis', 'exams', 'mailbox', 'citel', 'phyvlab', 'physicslab', 'phydemo'
+]
 
 /**
  * 只可手动更新的来源。
@@ -33,8 +43,32 @@ export const AUTO_SOURCES: readonly AutoSource[] = ['mis', 'citel', 'phyvlab', '
  * 这里显式列出来而不是从 AUTO_SOURCES 删掉：应用页的「强制刷新」和
  * 人机验证完成后的首次拉数仍然要能按 source='phyvlab' 走同一套状态机。 */
 export const MANUAL_ONLY_SOURCES: readonly AutoSource[] = ['phyvlab']
+/**
+ * 启动轮次允许"探测"的来源：物理在线在用户已绑定且会话有效时可以先试一次，
+ * 命中阿里云点选验证就静默跳过（不熔断、不写 STALE），等用户主动完成验证再补同步。
+ *
+ * 为什么不直接把 phyvlab 从 MANUAL_ONLY_SOURCES 删掉（审查报告 P1-1）：
+ *   MANUAL_ONLY_SOURCES 还喂给 /state 的 manualOnly 字段与 staleIds 过滤，
+ *   删掉会让前端对物理在线误弹"陈旧提示"，违背方案 5 节的"不打断用户"。
+ *   两个概念分离：产品语义仍是手动来源，只是启动轮次多一次探测机会。
+ */
+export const PROBE_ON_STARTUP_SOURCES: readonly AutoSource[] = ['phyvlab']
+export function isProbeOnStartupSource(v: unknown): v is AutoSource {
+  return typeof v === 'string' && (PROBE_ON_STARTUP_SOURCES as readonly string[]).includes(v)
+}
+
+/**
+ * 启动轮次真正会跑的来源。
+ *
+ * ⚠️ 不能直接从 AUTO_SOURCES 里减掉 MANUAL_ONLY_SOURCES（审查报告 P1-1）：
+ * manualOnly 是**产品语义**（物理在线需要人机验证，不参与"陈旧提示"），
+ * 但方案 3.2-2 要求启动时先探测它一次、命中验证就静默跳过。
+ * 所以这里把 PROBE_ON_STARTUP_SOURCES 加回来：自动轮次会探测 phyvlab，
+ * 而 /state 的 manualOnly 字段仍是 true，前端不会误弹陈旧提示。
+ */
 export const AUTO_CAPABLE_SOURCES: readonly AutoSource[] = AUTO_SOURCES.filter(
-  (s) => !(MANUAL_ONLY_SOURCES as readonly string[]).includes(s)
+  (s) => !(MANUAL_ONLY_SOURCES as readonly string[]).includes(s) ||
+    (PROBE_ON_STARTUP_SOURCES as readonly string[]).includes(s)
 )
 
 export function isManualOnlySource(v: unknown): v is AutoSource {
@@ -42,7 +76,9 @@ export function isManualOnlySource(v: unknown): v is AutoSource {
 }
 
 export const AUTO_SOURCE_LABEL: Record<AutoSource, string> = {
-  mis: '教务学业数据',
+  mis: '课程平台（作业/课表/成绩）',
+  exams: '考试安排',
+  mailbox: '校园邮箱',
   citel: 'CITEL',
   phyvlab: '物理在线',
   physicslab: '物理实验',
@@ -53,7 +89,16 @@ export function isAutoSource(v: unknown): v is AutoSource {
   return typeof v === 'string' && (AUTO_SOURCES as readonly string[]).includes(v)
 }
 
-export const AUTO_REFRESH_MIN_INTERVAL_MS = 5 * 60 * 1000
+/**
+ * 自动轮次的成功冷却：3 小时内成功同步过就不再回源。
+ *
+ * 为什么是 3 小时：方案 1.5 的硬需求（成功才冷却，失败/跳过不冷却）；
+ * 前端暖快照 TTL 与服务端缓存 TTL 必须与这里对齐，否则会出现"服务端不打了
+ * 但前端还在等"或"前端认为过期但服务端缓存还新鲜"的错位。
+ *
+ * 注意 force（手动入口）不受此冷却限制——见 decide() 注释。
+ */
+export const AUTO_REFRESH_MIN_INTERVAL_MS = 3 * 60 * 60 * 1000
 export const AUTO_REFRESH_CIRCUIT_FAILURES = 3
 export const AUTO_REFRESH_CIRCUIT_COOLDOWN_MS = 6 * 60 * 60 * 1000
 export const AUTO_REFRESH_TIMEOUT_MS = 30 * 1000
@@ -106,6 +151,31 @@ function blank(userId: number, source: AutoSource): AutoStateRow {
   }
 }
 
+/* 最近一次"静默跳过"的原因（进程内，跨重启丢失可接受）。
+ *
+ * 为什么不写进 auto_refresh_state 表：跳过的语义是"这次没同步但不算失败"，
+ * 写进持久化表会和 STALE/FRESH 状态机打架；而它只在本次会话的详情浮层里
+ * 提示用户"去验证"，重启后用户重新进应用会再探测一次，自然刷新。 */
+const skipNotes = new Map<string, { reason: string; at: number }>()
+export function noteSkip(userId: number, source: AutoSource, reason: string): void {
+  skipNotes.set(`${userId}:${source}`, { reason, at: Date.now() })
+}
+export function readSkipNote(userId: number, source: AutoSource): string | null {
+  const hit = skipNotes.get(`${userId}:${source}`)
+  if (!hit) return null
+  /* 超过 6 小时的旧跳过提示不再展示：用户早就该重新探测了 */
+  if (Date.now() - hit.at > 6 * 60 * 60 * 1000) {
+    skipNotes.delete(`${userId}:${source}`)
+    return null
+  }
+  return hit.reason
+}
+export function clearSkipNotes(userId: number): void {
+  for (const k of skipNotes.keys()) {
+    if (k.startsWith(`${userId}:`)) skipNotes.delete(k)
+  }
+}
+
 export function readSourceState(userId: number, source: AutoSource): AutoStateRow {
   const row = db.prepare('SELECT user_id, source, state, last_success_at, last_attempt_at, consecutive_failures, circuit_until, last_fail_kind FROM auto_refresh_state WHERE user_id = ? AND source = ?')
     .get(userId, source) as AutoStateRow | undefined
@@ -133,12 +203,24 @@ export interface Decision {
   action: 'run' | 'throttle' | 'circuit' | 'busy'
   reason: string
   token?: number
+  /** 冷却结束的绝对时间戳；仅 throttle 时有值，前端用它显示"下次可同步时间" */
+  nextAllowedAt?: number
 }
 
 /**
  * 该来源这一轮该不该回源。
- * force=true 只绕过节流与熔断（手动入口），不绕过在途占位——
- * 手动点击也不该打断一个正在飞的回源请求，否则可能写入半截数据。
+ *
+ * ## force 的语义（审查报告 P0-2 修正，勿回退）
+ *   force=true 只绕过节流与熔断（手动入口），不绕过在途占位——
+ *   手动点击也不该打断一个正在飞的回源请求，否则可能写入半截数据。
+ *
+ *   方案原文曾要求"3 小时冷却连 force 也拦"，这是错的：现有 handleStaleRefresh
+ *   就是用 force:true 响应用户点击「立即更新」的，拦掉它等于用户点了按钮没反应。
+ *   3 小时冷却约束的是**自动轮次**；用户主动点刷新时由前端先提示再放行。
+ *   若在此处拦 force，必须同步改前端提示文案，否则就是功能回归。
+ *
+ *   补同步不需要额外后门参数（审查报告 P0-1）：失败/跳过不推进 last_success_at，
+ *   天然不受冷却限制；人机验证通过后走 force 的现有语义即可。
  */
 export function decide(userId: number, source: AutoSource, force = false): Decision {
   const token = tryAcquire(userId, source)
@@ -163,7 +245,11 @@ export function decide(userId: number, source: AutoSource, force = false): Decis
   // 凭据修复后将永远没有下一次尝试机会（见 IMPLEMENTATION_NOTES Q14）。
   if (!force && r.last_success_at && now - r.last_success_at < AUTO_REFRESH_MIN_INTERVAL_MS) {
     release(userId, source, token)
-    return { action: 'throttle', reason: '距上次成功回源不足 5 分钟，只读缓存' }
+    return {
+      action: 'throttle',
+      reason: '距上次成功回源不足 3 小时，只读缓存',
+      nextAllowedAt: r.last_success_at + AUTO_REFRESH_MIN_INTERVAL_MS
+    }
   }
   return { action: 'run', reason: '允许回源', token }
 }

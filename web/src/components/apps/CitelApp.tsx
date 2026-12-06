@@ -16,7 +16,7 @@ import AppState from './AppState'
 import PlatformAccountGate from './PlatformAccountGate'
 import { AppEntryHostProps } from './types'
 import { getCitelSnapshot, getSettings, updateSettings, type CitelSnapshot, type CitelTask } from '../../api'
-import { takeWarmSnapshot } from '../../lib/autoRefresh'
+import { peekWarmSnapshot } from '../../lib/autoRefresh'
 import { daysUntilEpoch, fmtEpoch } from '../../lib/date'
 import { safeExternalUrl } from '../../lib/safeUrl'
 import { IconRefresh } from '../../icons'
@@ -135,7 +135,7 @@ function CitelBody({ onMutated }: { onMutated: () => void }) {
   }, [])
 
   useEffect(() => {
-    void load(false, takeWarmSnapshot<CitelSnapshot>('citel'))
+    void load(false, peekWarmSnapshot<CitelSnapshot>('citel'))
   }, [load])
 
   /* 服务端在快照回源时可能刚把作业同步成 DDL。通知 App 层重推手机提醒与系统日历。

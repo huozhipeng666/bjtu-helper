@@ -423,8 +423,9 @@ export default function SettingsView({
       <div className="card">
         <h2>账号信息自动更新</h2>
         <p className="page-hint">
-          打开应用后会在后台自动更新已绑定的教务与第三方账号快照。更新过程中不会打断操作；
-          成功只发一条轻量通知，失败会在下次进入时轻提示。
+          打开应用后会在后台自动更新课程平台、考试、邮箱与各独立平台的快照。更新过程中不会打断操作；
+          同一来源成功同步后 3 小时内不再重复拉取，失败或跳过的来源不受此限制。
+          有真实数据变化才发一条汇总通知，失败静默、下次进入时轻提示。
         </p>
         <div className="auto-refresh-toggle">
           <div>

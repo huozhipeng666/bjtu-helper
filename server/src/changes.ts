@@ -111,7 +111,10 @@ const DOMAIN_LABEL: Record<string, string> = {
   grades: '成绩',
   exams: '考试安排',
   timetable: '课程表',
-  classroom: '空闲教室'
+  classroom: '空闲教室',
+  /* 启动后台同步时，平台作业已提交 → 自动把 DDL 标完成的摘要（2026-12-06） */
+  ddl_auto_done: '自动完成的 DDL',
+  mailbox: '校园邮箱'
 }
 
 const KIND_LABEL: Record<DataChangeKind, string> = {

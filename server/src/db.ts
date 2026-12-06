@@ -371,6 +371,12 @@ CREATE TABLE IF NOT EXISTS tasks (
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','done')),
   notes TEXT NOT NULL DEFAULT '',
   sort_order REAL NOT NULL DEFAULT 0,
+  /* 外部来源关联键（2026-12-06）：作业/考试自动转 DDL 时的精准匹配依据。
+     '' = 用户手动创建或存量数据；格式为 homework:<id> / citel:<id> /
+     phyvlab:<id> / exam:<课程>|<日期>|<时间>。
+     为什么必须有它：旧的去重键只有 title+date+time，平台改了截止时间就匹配不到旧
+     任务，会重复创建；而"平台已提交→自动完成 DDL"也无从定位对应任务。 */
+  source_key TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   done_at TEXT
 );
@@ -720,6 +726,26 @@ CREATE TABLE IF NOT EXISTS auto_refresh_reports (
 CREATE INDEX IF NOT EXISTS idx_auto_refresh_reports_user_unread
   ON auto_refresh_reports(user_id, read_at);
 
+/* 启动后台同步的 3 小时持久化快照（2026-12-06）。
+ *
+ * 为什么落库而不是只放进程内存：用户刷新浏览器、开新标签页、甚至服务重启后，
+ * 3 小时内进入应用应该仍然秒开。内存 snapshotCache 会在重启后失效，
+ * 这张表补上"跨进程仍然可信"的那一层。
+ *
+ * ⚠️ 隐私与体积（审查报告 P1-4）：这里存的是用户学业数据，绝不能变成永久副本。
+ *   - expires_at 是硬过期时间（epoch ms），读取时和启动时清理都用它；
+ *   - 只存归一化摘要，邮箱快照只含 id/subject/sender/sentAt/isRead，不存正文附件；
+ *   - 写入方有单条体积上限，避免一个用户的 CITEL 全量作业撑爆库。 */
+CREATE TABLE IF NOT EXISTS platform_snapshots (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  fetched_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, source)
+);
+CREATE INDEX IF NOT EXISTS idx_platform_snapshots_expire ON platform_snapshots(expires_at);
+
 /* ==================== 课程与教师评价系统 ==================== */
 
 /* 服务端签发的教务修读凭证：仅在 /api/mis/timetable、/api/mis/courses、/api/mis/sync
@@ -828,6 +854,9 @@ CREATE TABLE IF NOT EXISTS evaluation_reports (
     }
   }
   ensureCol('tasks', 'sort_order', 'REAL NOT NULL DEFAULT 0')
+  /* 外部来源 DDL 关联键：兜住"表 CHECK 已是新版、但还没加这一列"的中间态库。
+     存量 DDL 一律为 ''，不尝试反推来源键——没有可靠依据，猜错比不猜更糟。 */
+  ensureCol('tasks', 'source_key', "TEXT NOT NULL DEFAULT ''")
   ensureCol('courses', 'user_id', 'INTEGER')
   ensureCol('tasks', 'user_id', 'INTEGER')
   ensureCol('users', 'feed_token', 'TEXT')
@@ -1015,6 +1044,7 @@ CREATE TABLE IF NOT EXISTS evaluation_reports (
          status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','done')),
          notes TEXT NOT NULL DEFAULT '',
          sort_order REAL NOT NULL DEFAULT 0,
+         source_key TEXT NOT NULL DEFAULT '',
          created_at TEXT NOT NULL DEFAULT (datetime('now')),
          done_at TEXT
        )`,
@@ -1044,6 +1074,8 @@ db.exec(`
 CREATE INDEX IF NOT EXISTS idx_courses_uid       ON courses(user_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_uid         ON tasks(user_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_uid_due     ON tasks(user_id, due_date);
+/* 作业/考试自动转 DDL 的精准匹配；部分索引让没有外部来源的手动任务不占索引空间 */
+CREATE INDEX IF NOT EXISTS idx_tasks_user_source_key ON tasks(user_id, source_key) WHERE source_key <> '';
 CREATE INDEX IF NOT EXISTS idx_exams_uid         ON exams(user_id);
 -- 已下架功能的遗留索引，随 lab_courses 一并保留（见上方该表注释）
 CREATE INDEX IF NOT EXISTS idx_lab_uid_date      ON lab_courses(user_id, date);
@@ -1105,6 +1137,11 @@ CREATE INDEX IF NOT EXISTS idx_teacher_eval_mod           ON teacher_evaluations
 CREATE INDEX IF NOT EXISTS idx_eval_reports_status        ON evaluation_reports(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_eval_reports_target        ON evaluation_reports(target_type, target_id);
 `)
+
+/* 启动时清理过期快照：进程可能几周不重启，光靠读取时判断会让过期行一直占库。
+   运行期还需要每日定时清理（见 index.ts 的 scheduleDailySnapshotPrune），
+   单独靠启动清理覆盖不了长期运行的服务。 */
+db.prepare('DELETE FROM platform_snapshots WHERE expires_at <= ?').run(Date.now())
 
 /* ---------------- 事务 ---------------- */
 

@@ -19,7 +19,7 @@ import {
 } from '../../api'
 import { IconRefresh } from '../../icons'
 import PhyVlabCaptchaDialog from './PhyVlabCaptchaDialog'
-import { takeWarmSnapshot } from '../../lib/autoRefresh'
+import { peekWarmSnapshot } from '../../lib/autoRefresh'
 import { safeExternalUrl } from '../../lib/safeUrl'
 
 type Filter = 'all' | 'pending' | 'done'
@@ -103,7 +103,7 @@ function PhyVlabBody() {
   }, [])
 
   useEffect(() => {
-    void load(false, takeWarmSnapshot<PhyVlabSnapshot>('phyvlab'))
+    void load(false, peekWarmSnapshot<PhyVlabSnapshot>('phyvlab'))
   }, [load])
 
   const groups = useMemo(() => {
