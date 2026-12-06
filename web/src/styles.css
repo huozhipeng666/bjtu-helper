@@ -11510,3 +11510,91 @@ a.plat-task-title:hover {
 .update-report-kind.is-deleted { color: var(--warn, #c7703b); }
 .update-report-label { flex: 1 1 180px; min-width: 0; }
 .update-report-label small { display: block; margin-top: 1px; font-size: 11px; opacity: .68; }
+
+/* ---------------- 顶栏全局同步状态按钮（2026-12-06） ----------------
+ * 三个状态共用 32px 圆形底座；::after 把点击热区扩到 44px（移动端触控规范）。
+ * 注意：这里不能给按钮本身加 transform 动画，否则 fixed 弹层会以它为包含块；
+ * 弹层走 Modal 组件 Portal 到 body，与顶栏完全隔离。 */
+.sync-status-btn {
+  position: relative;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line, rgba(127,127,127,.25));
+  border-radius: 50%;
+  background: var(--surface, var(--bg-2, transparent));
+  color: var(--text-2, var(--text));
+  cursor: pointer;
+  padding: 0;
+}
+.sync-status-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+.sync-status-ring {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+.sync-status-btn.done .sync-status-ring {
+  color: var(--ok, #2f9e6f);
+  background: var(--ok-soft, rgba(47,158,111,.14));
+}
+.sync-status-btn.syncing .sync-status-ring {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--accent-weak, rgba(79,124,255,.2));
+  border-top-color: var(--accent, #4f7cff);
+  animation: sync-spin .8s linear infinite;
+}
+.sync-status-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn, #c7703b);
+  border: 1.5px solid var(--bg);
+}
+@keyframes sync-spin { to { transform: rotate(360deg); } }
+
+.sync-modal-head { margin: 0 0 10px; font-size: 13px; color: var(--text-2, var(--text)); line-height: 1.5; }
+.sync-action {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--warn, #c7703b);
+  border-radius: 10px;
+  background: var(--warn-soft, rgba(199,112,59,.12));
+  color: var(--warn, #c7703b);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sync-source-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; }
+.sync-source-row { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--line, rgba(127,127,127,.15)); }
+.sync-source-row:last-child { border-bottom: none; }
+.sync-source-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sync-source-name { font-size: 13px; font-weight: 600; }
+.sync-source-status { font-size: 11px; color: var(--text-2, var(--text)); opacity: .78; }
+.sync-source-btn {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border: 1px solid var(--accent, #4f7cff);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent, #4f7cff);
+  font-size: 12px;
+  cursor: pointer;
+}

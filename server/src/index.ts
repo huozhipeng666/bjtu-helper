@@ -141,9 +141,10 @@ import { PlatformError } from './platformHttp.js'
 /* 账号信息自动更新：规则在 autoRefresh.ts，本文件只负责取数与回包。 */
 import {
   AUTO_CAPABLE_SOURCES, AUTO_REFRESH_ENABLED, AUTO_REFRESH_MIN_INTERVAL_MS, AUTO_REFRESH_TIMEOUT_MS,
-  AUTO_SOURCE_LABEL, AUTO_SOURCES, applyFailure, applySuccess, classifyFailure, clearUserState, decide,
-  isAutoSource, isManualOnlySource, listStaleSources, listUserStates, readSourceState,
-  release, withTimeout, type AutoSource
+  AUTO_SOURCE_LABEL, AUTO_SOURCES, PROBE_ON_STARTUP_SOURCES, applyFailure, applySuccess, classifyFailure,
+  clearSkipNotes, clearUserState, decide, isAutoSource, isManualOnlySource, isProbeOnStartupSource,
+  listStaleSources, listUserStates, noteSkip, readSkipNote, readSourceState, release, withTimeout,
+  type AutoSource
 } from './autoRefresh.js'
 import {
   appendAutoRefreshReport, clearAutoRefreshReports, getUnreadAutoRefreshReport,
@@ -158,7 +159,11 @@ import {
   buildHomeworkDdlDraft, buildPhyVlabDdlDraft, DDL_SOURCE_LABEL,
   type DdlDraftResult, type DdlSource, type DdlTaskDraft
 } from './ddlDraft.js'
-import { applyDdlDrafts, removeImportedDdl } from './ddlImport.js'
+import {
+  applyDdlDrafts, removeImportedDdl, syncCitelItems, syncHomeworkItems, syncPhyVlabItems
+} from './ddlImport.js'
+import type { CitelTask } from './platformCitel.js'
+import type { PhyVlabActivity } from './platformPhyvlab.js'
 import { campusRelayPoll, campusRelayResult, deviceRelayPoll, deviceRelayResult, relayStatus, withTransportUser } from './campusRelay.js'
 import { normalizeCourseCode } from './courseIdentity.js'
 import {
@@ -4749,7 +4754,9 @@ app.get('/api/admin/stats', authenticate, requireAdmin, (_req, res) => {
               (SELECT COUNT(*) FROM feedbacks WHERE status = 'pending') AS feedbackPending,
               /* 待处理的密码重置申请：后台角标用量。走不通登录的用户全靠这条通道，
                  积压了要及时处理，所以放进概览里让它显眼。 */
-              (SELECT COUNT(*) FROM password_resets WHERE status = 'pending') AS resetPending`
+              (SELECT COUNT(*) FROM password_resets WHERE status = 'pending') AS resetPending,
+              /* 待审核的课程与教师评价举报：后台「评价审核」角标用量 */
+              (SELECT COUNT(*) FROM evaluation_reports WHERE status = 'open') AS evalReportsOpen`
     )
     .get() as unknown as Record<string, number>
   res.json(row)
@@ -5803,18 +5810,69 @@ app.post('/api/platforms/phyvlab/captcha/submit', authenticate, requireRealUser,
   }
 }))
 
-/* ---------------- 快照 TTL 缓存 ----------------
+/* ---------------- 快照 TTL 缓存（应用页首屏层） ----------------
 
    为什么必须有：一次快照 = 1 次登录 + 十几次上游请求（CITEL 还要按课程逐个拉作业
    详情）。没有缓存时，用户连点五次"刷新"就是五次全量抓取，学校服务器那边看
    就是一个小型压测。5 分钟 TTL 是按"看一眼数据的间隔"取的，前端轮询/切页面
    重复命中同一份；真想强制刷新走 ?force=1。
 
+   ⚠️ 两层缓存职责必须分离（审查报告 P0-4）：
+     · 本层（内存 5 分钟）只服务**应用页首屏读取**（GET /api/platforms/:p/snapshot）；
+     · 自动轮次一律传 force=true 强制回源，3 小时频控由 autoRefresh.decide() 独家负责。
+   如果把本层 TTL 也改成 3 小时并让自动轮次命中它，缓存命中会被错误地计为一次
+   "成功同步"并推进 last_success_at —— 频控统计失真，且用户看到的是 3 小时前的数据。
+
    缓存键带 userId：不同用户的快照内容不同，且要把 A 的数据漏给 B 是安全事故。
    池子上限 500 条（与 PlatformSessionPool 对齐），超出先踢最旧的。 */
 const SNAPSHOT_TTL_MS = 5 * 60 * 1000
 const SNAPSHOT_CACHE_MAX = 500
 const snapshotCache = new Map<string, { at: number; data: unknown }>()
+
+/* 3 小时持久化快照（跨进程 / 刷新页面后仍秒开）。
+ * 与上面的内存层不同：这里只由启动后台同步写入，读取时校验 expires_at。 */
+const PERSISTED_SNAPSHOT_TTL_MS = 3 * 60 * 60 * 1000
+
+function readPersistedSnapshot(userId: number, source: string): unknown | undefined {
+  const row = db.prepare('SELECT payload, expires_at FROM platform_snapshots WHERE user_id = ? AND source = ?')
+    .get(userId, source) as { payload: string; expires_at: number } | undefined
+  if (!row) return undefined
+  if (Date.now() >= row.expires_at) {
+    db.prepare('DELETE FROM platform_snapshots WHERE user_id = ? AND source = ?').run(userId, source)
+    return undefined
+  }
+  try { return JSON.parse(row.payload) } catch { return undefined }
+}
+
+function writePersistedSnapshot(userId: number, source: string, data: unknown): void {
+  const now = Date.now()
+  const payload = JSON.stringify(data)
+  /* 单条上限：CITEL 全量作业可能数百 KB，500 用户 × 5 来源会撑爆 2G 内存的机器。
+     超限就不落库（内存层仍有 5 分钟缓存），宁可慢一点也不能把库撑大。 */
+  if (payload.length > 500_000) return
+  db.prepare(`INSERT INTO platform_snapshots (user_id, source, payload, fetched_at, expires_at)
+              VALUES (?, ?, ?, ?, ?)
+              ON CONFLICT(user_id, source) DO UPDATE SET
+                payload = excluded.payload, fetched_at = excluded.fetched_at, expires_at = excluded.expires_at`)
+    .run(userId, source, payload, now, now + PERSISTED_SNAPSHOT_TTL_MS)
+}
+
+function clearPersistedSnapshots(userId: number): void {
+  db.prepare('DELETE FROM platform_snapshots WHERE user_id = ?').run(userId)
+}
+
+/** 运行期每日清理：进程可能几周不重启，光靠启动清理不够（审查报告 P1-4）。 */
+function scheduleDailySnapshotPrune(): void {
+  const timer = setInterval(() => {
+    try {
+      db.prepare('DELETE FROM platform_snapshots WHERE expires_at <= ?').run(Date.now())
+    } catch (e) {
+      console.warn(`[auto-refresh] 过期快照清理失败：${e instanceof Error ? e.message : String(e)}`)
+    }
+  }, 24 * 60 * 60 * 1000)
+  timer.unref()
+}
+scheduleDailySnapshotPrune()
 
 function snapshotCacheGet(key: string): unknown | undefined {
   const hit = snapshotCache.get(key)
@@ -5856,6 +5914,13 @@ async function loadPlatformSnapshot(
   if (!force) {
     const cached = snapshotCacheGet(key)
     if (cached !== undefined) return { data: cached, cached: true }
+    /* 内存未命中（服务刚重启）时回查 3 小时持久化快照，命中则回填内存。
+       仅应用页首屏走这条路；自动轮次一律 force=true 跳过。 */
+    const persisted = readPersistedSnapshot(userId, platform)
+    if (persisted !== undefined) {
+      snapshotCacheSet(key, persisted)
+      return { data: persisted, cached: true }
+    }
   }
   const acc = readAccount(userId, platform)
   if (!acc) {
@@ -5918,6 +5983,22 @@ function persistAutoRefreshMis(userId: number, result: Awaited<ReturnType<typeof
     try {
       upsertHomeworks(userId, result.bksy.homeworks)
       changes.push(...recordDomainChanges(userId, 'homework', homeworkFingerprint(userId), '课程平台作业', { notify: false }))
+      /* 作业 → DDL 联动（方案 3.4）：未交的自动建 DDL，平台已提交的自动完成对应 DDL。
+         best-effort：DDL 写失败不影响作业数据本身已落库。 */
+      try {
+        const sync = syncHomeworkItems(userId, listHomeworks(userId).slice(0, 300).map((h) => ({
+          id: h.upId, courseName: h.courseName, title: h.title,
+          endTime: h.endTime, subStatus: h.subStatus, homeworkType: h.homeworkType
+        })))
+        for (const title of sync.doneTitles) {
+          changes.push({
+            domain: 'ddl_auto_done', key: `ddl-done:${title}`, kind: 'modified',
+            label: `已自动完成「${title}」`, detail: {}
+          })
+        }
+      } catch (e) {
+        console.warn(`[auto-refresh] 作业→DDL 联动失败：${e instanceof Error ? e.message : String(e)}`)
+      }
     } catch (e) {
       console.warn(`[auto-refresh] 作业落库失败：${e instanceof Error ? e.message : String(e)}`)
     }
@@ -5939,14 +6020,19 @@ app.get('/api/auto-refresh/state', authenticate, requireRealUser, (req, res) => 
   const userId = uid(req)
   const accounts = listAccounts(userId)
   const hasMis = !!findUserMisSession(userId)
+  const now = Date.now()
   res.json({
     ok: true,
     enabled: AUTO_REFRESH_ENABLED,
     minIntervalMs: AUTO_REFRESH_MIN_INTERVAL_MS,
+    hasMisSession: hasMis,
     states: listUserStates(userId).map((r) => {
       const source = r.source as AutoSource
-      const bound = source === 'mis' ? hasMis : accounts.some((a) => a.platform === source)
+      /* mis / exams / mailbox 三项都依赖同一个 MisSession（方案 3.3） */
+      const needsMis = source === 'mis' || source === 'exams' || source === 'mailbox'
+      const bound = needsMis ? hasMis : accounts.some((a) => a.platform === source)
       const manualOnly = isManualOnlySource(source)
+      const nextAllowedAt = r.last_success_at ? r.last_success_at + AUTO_REFRESH_MIN_INTERVAL_MS : null
       return {
         source,
         label: AUTO_SOURCE_LABEL[source] || source,
@@ -5954,10 +6040,14 @@ app.get('/api/auto-refresh/state', authenticate, requireRealUser, (req, res) => 
         bound,
         /* 前端据此隐藏物理在线的"自动更新"参与提示，但仍保留应用页手动刷新入口。 */
         manualOnly,
+        probeOnStartup: isProbeOnStartupSource(source),
         lastSuccessAt: r.last_success_at,
         consecutiveFailures: r.consecutive_failures,
         circuitUntil: r.circuit_until,
         lastFailKind: r.last_fail_kind,
+        lastSkipReason: readSkipNote(userId, source),
+        nextAllowedAt,
+        inCooldown: nextAllowedAt !== null && now < nextAllowedAt,
         /* 手动来源不进自动陈旧提示：它不该由自动轮次产生，也不该诱导用户
            点"立即更新"去撞一次人机验证。 */
         stale: !manualOnly && r.state === 'STALE' && bound
@@ -5968,12 +6058,53 @@ app.get('/api/auto-refresh/state', authenticate, requireRealUser, (req, res) => 
 })
 
 /**
+ * 3 小时快照预热（方案 3.5）：页面刷新/新标签打开时，一次性取回仍在有效期内的
+ * 平台快照填充前端 warmSnapshots，保证刷新页面后依然秒开。
+ * 只返回已绑定来源的快照，绝不返回别人的数据（键带 userId）。
+ */
+app.get('/api/auto-refresh/warm', authenticate, requireRealUser, (req, res) => {
+  const userId = uid(req)
+  const accounts = listAccounts(userId)
+  const snapshots: Record<string, unknown> = {}
+  for (const a of accounts) {
+    const hit = readPersistedSnapshot(userId, a.platform)
+    if (hit !== undefined) snapshots[a.platform] = hit
+  }
+  const mail = readPersistedSnapshot(userId, 'mailbox')
+  if (mail !== undefined) snapshots.mailbox = mail
+  res.json({ ok: true, snapshots })
+})
+
+/* 单个来源跑一轮的返回体（内部类型，不直接出网） */
+interface RunOneResult {
+  source: AutoSource
+  ok?: boolean
+  skipped?: string
+  reason?: string
+  nextAllowedAt?: number
+  state?: string
+  failKind?: string
+  circuitOpened?: boolean
+}
+
+/* 服务器拿不到教务会话时的统一跳过：不计失败/熔断，前端显示"快速验证"入口。
+   为什么不能 applyFailure：会话过期是用户态问题（重新验证即可），不是上游故障，
+   记 STALE 会污染熔断计数，用户验证完仍被 6 小时冷却挡住。 */
+function misExpiredSkip(source: AutoSource): RunOneResult {
+  return { source, skipped: 'mis_expired', reason: '教务会话已过期，请快速验证' }
+}
+
+/**
  * 跑一轮自动/手动更新。
- * body: { force?: boolean, target?: 'stale' | 'all' | AutoSource }
- *   force=true 绕过 5 分钟节流与熔断（手动入口），但不绕过在途占位。
  *
- * 物理在线是 manual-only：自动轮次和 target='all' 都排除它；只有显式
- * target='phyvlab' 且 force=true 才允许，供应用页的人机验证后手动刷新复用。
+ * body: { force?, target?: 'stale' | 'all' | 'mis_group' | AutoSource }
+ *   - force=true 绕过节流与熔断（手动入口），不绕过在途占位。
+ *   - target='mis_group'：教务会话复用同一 sid **串行**跑 mis→exams→mailbox
+ *     （三个来源共享 CookieJar，并发打 aaLogin 会互相踩 cookie）。
+ *   - target='phyvlab'：显式探测物理在线（人机验证后手动刷新用）。
+ *
+ * 启动后台同步（无 force、target=all）时物理在线先探测一次，命中点选验证则
+ * 静默跳过：不 applyFailure、不写 STALE、不弹窗（方案 3.2-2）。
  */
 app.post('/api/auto-refresh/run', authenticate, requireRealUser, asyncRoute(async (req, res) => {
   const userId = uid(req)
@@ -5989,54 +6120,159 @@ app.post('/api/auto-refresh/run', authenticate, requireRealUser, asyncRoute(asyn
     return res.json({ ok: true, skipped: true, reason: '该来源只支持手动更新', results: [], staleIds: visibleStale(), snapshots: {} })
   }
 
-  const wanted: AutoSource[] = body.target === 'stale'
-    ? visibleStale()
-    : explicitSource ? [explicitSource] : [...AUTO_CAPABLE_SOURCES]
+  /* mis_group = 教务三件套串行补同步（快速验证后前端调用） */
+  const isMisGroup = body.target === 'mis_group'
+  const wanted: AutoSource[] = isMisGroup
+    ? ['mis', 'exams', 'mailbox']
+    : body.target === 'stale'
+      ? visibleStale()
+      : explicitSource ? [explicitSource] : [...AUTO_CAPABLE_SOURCES]
 
   const accounts = listAccounts(userId)
   const hasMis = !!findUserMisSession(userId)
-  const bound = wanted.filter((s) => s === 'mis' ? hasMis : accounts.some((a) => a.platform === s))
+  const needsMis = (s: AutoSource) => s === 'mis' || s === 'exams' || s === 'mailbox'
+  const bound = wanted.filter((s) => {
+    if (needsMis(s)) return hasMis
+    if (isProbeOnStartupSource(s)) return accounts.some((a) => a.platform === s)
+    return accounts.some((a) => a.platform === s)
+  })
   if (!bound.length) {
     return res.json({ ok: true, skipped: true, reason: '无已绑定账号或陈旧来源', results: [], staleIds: visibleStale(), snapshots: {} })
   }
 
-  /* snapshots 供前端应用页首屏复用：自动轮次已经把数据拿回来了，
-     用户点进应用不该再显示一次"正在拉取"的加载态。 */
   const snapshots: Record<string, unknown> = {}
   const changeGroups: ChangeGroup[] = []
 
-  const results = await Promise.all(bound.map(async (source) => {
+  /** 跑单个来源；mis_group 内串行调用，独立平台并行调用 */
+  const runOne = async (source: AutoSource): Promise<RunOneResult> => {
     const decision = decide(userId, source, force)
     if (decision.action !== 'run') {
-      return { source, skipped: decision.action, reason: decision.reason }
+      return {
+        source, skipped: decision.action, reason: decision.reason,
+        ...(decision.nextAllowedAt ? { nextAllowedAt: decision.nextAllowedAt } : {})
+      }
     }
+
+    /* 教务三件套共用会话：先探测，失效就直接跳过（不占 attempt、不熔断） */
+    if (needsMis(source)) {
+      const session = findUserMisSession(userId)
+      if (!session) {
+        release(userId, source, decision.token)
+        return misExpiredSkip(source)
+      }
+    }
+
     try {
       if (source === 'mis') {
-        const session = findUserMisSession(userId)
-        if (!session) throw new HttpError(400, '教务会话已失效')
+        const session = findUserMisSession(userId)!
         const synced = await withTimeout(misFetchAll(session.id, userId), AUTO_REFRESH_TIMEOUT_MS)
         if (!release(userId, source, decision.token)) {
           return { source, skipped: 'stale-run', reason: '请求已被更新的轮次替代' }
         }
         changeGroups.push({ source, changes: persistAutoRefreshMis(userId, synced) })
-      } else {
-        const loaded = await withTimeout(loadPlatformSnapshot(userId, source, force), AUTO_REFRESH_TIMEOUT_MS)
+      } else if (source === 'exams') {
+        const session = findUserMisSession(userId)!
+        const fetched = await withTimeout(misFetchExams(session.id, userId), AUTO_REFRESH_TIMEOUT_MS)
         if (!release(userId, source, decision.token)) {
           return { source, skipped: 'stale-run', reason: '请求已被更新的轮次替代' }
         }
+        /* 教务尚未公布考务（path=null 且空列表）时不清空本地考试：
+           DELETE 只在真的抓到数据时才执行（方案 P1-5 边界保护）。 */
+        if (fetched.exams.length > 0) {
+          try {
+            replaceExams(userId, fetched.exams, { createDdl: true })
+            /* 归一化成"用户认得出"的条目：课程名 + 日期时间 + 考场。
+               recordDomainChanges 内部做 hash 对比，无需另算 fingerprint。 */
+            const examItems = listExams(userId)
+              .filter((e) => e.source === 'mis')
+              .map((e) => ({
+                key: `${e.courseName}|${e.examDate}|${e.startTime}`,
+                label: e.courseName,
+                detail: {
+                  时间: `${e.examDate}${e.startTime ? ` ${e.startTime}` : ''}`,
+                  考场: e.location,
+                  座位: e.seat
+                }
+              }))
+            changeGroups.push({
+              source,
+              changes: recordDomainChanges(userId, 'exams', examItems, '考试安排', { notify: false })
+            })
+          } catch (e) {
+            console.warn(`[auto-refresh] 考试落库失败：${e instanceof Error ? e.message : String(e)}`)
+          }
+        }
+      } else if (source === 'mailbox') {
+        const session = findUserMisSession(userId)!
+        const mails = await withTimeout(misMailboxList(session.id, userId, 0, 30), AUTO_REFRESH_TIMEOUT_MS)
+        if (!release(userId, source, decision.token)) {
+          return { source, skipped: 'stale-run', reason: '请求已被更新的轮次替代' }
+        }
+        /* 只存摘要，绝不存正文/附件（审查报告 P1-4） */
+        const digest = {
+          total: mails.total,
+          messages: mails.messages.map((m) => ({
+            id: m.id, subject: m.subject || '(无主题)', sender: m.sender,
+            sentAt: m.sentAt, isRead: m.isRead
+          }))
+        }
+        writePersistedSnapshot(userId, 'mailbox', digest)
+        snapshots.mailbox = digest
+        const mailItems = digest.messages.map((m) => ({
+          key: `mail:${m.id}`,
+          label: m.subject,
+          detail: { 发件人: m.sender, 时间: m.sentAt, 状态: m.isRead ? '已读' : '未读' }
+        }))
+        changeGroups.push({
+          source,
+          changes: recordDomainChanges(userId, 'mailbox', mailItems, '校园邮箱', { notify: false })
+        })
+      } else {
+        /* 平台来源：自动轮次强制回源（force=true），3h 频控由 decide() 独家负责（P0-4）。
+           phyvlab 在启动探测时保留原 force 语义（false 走 5 分钟缓存，避免重复点选）。 */
+        const platformForce = isProbeOnStartupSource(source) ? false : true
+        const loaded = await withTimeout(loadPlatformSnapshot(userId, source, platformForce), AUTO_REFRESH_TIMEOUT_MS)
+        if (!release(userId, source, decision.token)) {
+          return { source, skipped: 'stale-run', reason: '请求已被更新的轮次替代' }
+        }
+        writePersistedSnapshot(userId, source, loaded.data)
         snapshots[source] = loaded.data
+        /* CITEL / 物理在线作业 → DDL 联动 */
+        try {
+          if (source === 'citel') {
+            syncCitelItems(userId, (loaded.data as { tasks?: CitelTask[] }).tasks ?? [])
+          } else if (source === 'phyvlab') {
+            syncPhyVlabItems(userId, (loaded.data as { activities?: PhyVlabActivity[] }).activities ?? [])
+          }
+        } catch (e) {
+          console.warn(`[auto-refresh] ${source} 作业→DDL 联动失败：${e instanceof Error ? e.message : String(e)}`)
+        }
         changeGroups.push({ source, changes: recordPlatformChanges(userId, source, loaded.data) })
       }
       return { source, ok: true, state: applySuccess(userId, source).state }
     } catch (err) {
       release(userId, source, decision.token)
+      /* 物理在线命中人机验证：自动探测时静默跳过，不熔断、不写 STALE */
+      if (source === 'phyvlab' && !force && err instanceof PlatformError && err.code === 'captcha-required') {
+        /* 记一条进程内跳过提示供 /state 展示；不写库、不熔断、不改 STALE */
+        noteSkip(userId, source, 'captcha_required')
+        return { source, skipped: 'captcha_required', reason: '需人机验证，已静默跳过' }
+      }
       const kind = classifyFailure(err)
       const applied = applyFailure(userId, source, kind)
-      // 只记类别，不记原始错误：日志里也不出现学号/凭据/内网地址
       console.warn(`[auto-refresh] source=${source} kind=${kind}${applied.circuitOpened ? ' circuit-opened' : ''}`)
       return { source, ok: false, state: applied.state, failKind: kind, circuitOpened: applied.circuitOpened }
     }
-  }))
+  }
+
+  /* mis_group 串行（共享 CookieJar）；其他来源并行互不影响 */
+  let results: RunOneResult[]
+  if (isMisGroup) {
+    results = []
+    for (const s of bound) results.push(await runOne(s))
+  } else {
+    results = await Promise.all(bound.map(runOne))
+  }
 
   const okSources: AutoSource[] = []
   for (const r of results) {
@@ -6080,6 +6316,9 @@ app.post('/api/auto-refresh/report/read', authenticate, requireRealUser, (req, r
 app.post('/api/auto-refresh/clear', authenticate, requireRealUser, (req, res) => {
   clearUserState(uid(req))
   clearAutoRefreshReports(uid(req))
+  clearSkipNotes(uid(req))
+  /* 退出登录时一并清掉 3 小时持久化快照：换号后不能看到上一个人的学业数据 */
+  clearPersistedSnapshots(uid(req))
   res.json({ ok: true })
 })
 

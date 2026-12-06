@@ -37,10 +37,13 @@ import { useKeyboardInset } from './lib/useKeyboardInset'
 /* 账号信息自动更新：冷启动后台触发 + 陈旧提示 + 本次更新报告。规则全在服务端，这里只调度。 */
 import StaleNoticeBar from './components/StaleNoticeBar'
 import UpdateReportBar from './components/UpdateReportBar'
+import SyncStatusButton from './components/SyncStatusButton'
+import { startDeviceRelay } from './lib/deviceRelay'
 import {
-  clearWarmSnapshots, getAutoRefreshReport, getAutoRefreshState, markAutoRefreshReportRead,
-  readAutoRefreshPref, readStaleDismissed, runAutoRefresh, stashWarmSnapshots,
-  writeStaleDismissed, type AutoRefreshReport, type AutoRefreshStateResponse, type AutoRefreshRunResult
+  clearWarmSnapshots, getAutoRefreshReport, getAutoRefreshState, getWarmSnapshots,
+  markAutoRefreshReportRead, readAutoRefreshPref, readStaleDismissed,
+  runAutoRefresh, stashWarmSnapshots, writeStaleDismissed,
+  type AutoRefreshReport, type AutoRefreshStateResponse, type AutoRefreshRunResult
 } from './lib/autoRefresh'
 
 /* ---------------- 低频页面按需加载 ----------------
@@ -732,6 +735,13 @@ export default function App() {
 
   const doAutoRefresh = useCallback(async (opts?: { force?: boolean; target?: string }): Promise<AutoRefreshRunResult | null> => {
     setAutoBusy(true)
+    /* 物理平台（物理实验/演示实验/物理在线）只对校园网开放：服务端抓取期间
+       需要 App 的原生桥临时充当出口。只在涉及这些来源时启停，CITEL/教务直连。
+       startDeviceRelay 在无 BjtuNet 的浏览器里返回空函数，零副作用。 */
+    const target = opts?.target
+    const involvesLab = !target || target === 'all' || target === 'stale' ||
+      target === 'physicslab' || target === 'phydemo' || target === 'phyvlab'
+    const stopRelay = involvesLab ? startDeviceRelay() : () => {}
     try {
       const res = await runAutoRefresh(opts)
       /* 自动轮次已经拿回的第三方快照交给应用页首屏复用，
@@ -752,6 +762,7 @@ export default function App() {
       /* 失败一律静默：不发通知、不改页面 */
       return null
     } finally {
+      stopRelay()
       setAutoBusy(false)
     }
   }, [refreshUnread, acceptUpdateReport])
@@ -778,6 +789,25 @@ export default function App() {
     }
   }, [doAutoRefresh, handleMutated])
 
+  /* 顶栏同步按钮的逐项操作。重试走 force（手动入口，不受 3h 冷却限制，
+     服务端 decide 的 force 语义保持不变）；验证类跳到对应应用页完成交互。 */
+  const handleSyncRetry = useCallback(async (source: 'mis' | 'exams' | 'mailbox' | 'citel' | 'phyvlab' | 'physicslab' | 'phydemo') => {
+    const target = source === 'mis' || source === 'exams' || source === 'mailbox' ? 'mis_group' : source
+    const res = await doAutoRefresh({ force: true, target })
+    if (res && res.successCount > 0) handleMutated()
+  }, [doAutoRefresh, handleMutated])
+
+  const handleMisVerify = () => {
+    /* 学号登录入口在「我的」页：验证成功后重新登录会触发一轮 mis_group 补同步 */
+    setTab('profile')
+    setLoginPrompt({ reason: '请先重新验证学号身份，完成后将自动补同步课程平台、考试与邮箱。' })
+  }
+
+  const handleCaptchaVerify = () => {
+    /* 物理在线的人机验证必须在应用页完成（点选控件与会话都在那里） */
+    openAppEntry({ id: 'phyvlab' })
+  }
+
   useEffect(() => {
     if (!user || user.isGuest) {
       setAutoState(null)
@@ -794,6 +824,9 @@ export default function App() {
 
     let cancelled = false
     void (async () => {
+      /* 页面刷新/新标签打开时先取回 3 小时内的服务端快照，填充暖快照缓存，
+         保证"已同步过的来源"点进去依然秒开（方案 4.2）。 */
+      stashWarmSnapshots((await getWarmSnapshots().catch(() => null))?.snapshots)
       /* "进入应用"与"触发更新"是两个独立动作（6.1 注）：
          先按持久化状态决定是否显示陈旧提示，再按开关决定是否发起后台更新。 */
       const st = await getAutoRefreshState().catch(() => null)
@@ -1281,6 +1314,15 @@ export default function App() {
           <button className="guest-login-btn" onClick={() => setLoginPrompt({ reason: '登录后课表、DDL、考试都会保存到你的账号，换设备也能看到。' })}>
             登录 / 注册
           </button>
+        )}
+        {!isGuest && (
+          <SyncStatusButton
+            state={autoState}
+            syncing={autoBusy}
+            onRetry={handleSyncRetry}
+            onMisVerify={handleMisVerify}
+            onCaptchaVerify={handleCaptchaVerify}
+          />
         )}
       </div>
 

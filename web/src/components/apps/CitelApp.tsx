@@ -16,7 +16,7 @@ import AppState from './AppState'
 import PlatformAccountGate from './PlatformAccountGate'
 import { AppEntryHostProps } from './types'
 import { getCitelSnapshot, type CitelSnapshot, type CitelTask } from '../../api'
-import { takeWarmSnapshot } from '../../lib/autoRefresh'
+import { peekWarmSnapshot } from '../../lib/autoRefresh'
 import { daysUntilEpoch, fmtEpoch } from '../../lib/date'
 import { safeExternalUrl } from '../../lib/safeUrl'
 import { IconRefresh } from '../../icons'
@@ -90,7 +90,7 @@ function CitelBody() {
   }, [])
 
   useEffect(() => {
-    void load(false, takeWarmSnapshot<CitelSnapshot>('citel'))
+    void load(false, peekWarmSnapshot<CitelSnapshot>('citel'))
   }, [load])
 
   const groups = useMemo(() => {

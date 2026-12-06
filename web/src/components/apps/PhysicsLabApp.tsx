@@ -17,7 +17,7 @@ import AppState from './AppState'
 import PlatformAccountGate from './PlatformAccountGate'
 import { AppEntryHostProps } from './types'
 import { getPhysicsLabs, PHYSICS_LAB_TIME_RANGES, type PhysicsLab } from '../../api'
-import { takeWarmSnapshot } from '../../lib/autoRefresh'
+import { peekWarmSnapshot } from '../../lib/autoRefresh'
 import { IconRefresh } from '../../icons'
 import { LabAddAllBar, LabAddButtons, LabAddNoticeBar, LabRemoveBar, useLabAdder } from './LabAddToSchedule'
 
@@ -83,7 +83,7 @@ function PhysicsLabBody() {
   }, [])
 
   useEffect(() => {
-    void load(false, takeWarmSnapshot<PhysicsLab[]>('physicslab'))
+    void load(false, peekWarmSnapshot<PhysicsLab[]>('physicslab'))
   }, [load])
 
   /* 按日期分组，同一天内按节次排序；未来的日期在前（最近的实验最相关） */

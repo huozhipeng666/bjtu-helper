@@ -28,6 +28,7 @@ import {
   listMails, misLogin, readMail, sendMail
 } from '../../api'
 import { probeSessionSid } from '../../lib/misSession'
+import { peekWarmSnapshot } from '../../lib/autoRefresh'
 import { saveBlob } from '../../lib/saveFile'
 import type { MailDetail, MailSummary } from '../../types'
 import { MAILBOX_URL } from '../../lib/appRegistry'
@@ -102,6 +103,23 @@ export default function MailboxApp({ onBack, onToast }: AppEntryHostProps) {
   useEffect(() => {
     let cancelled = false
     void (async () => {
+      /* 3 小时内启动后台同步已拉过邮箱摘要：直接进列表，不做 probeSessionSid
+         的网络往返（服务端快照只存摘要，不含正文/附件，隐私口径一致）。
+         点开具体邮件或写信时仍会走正常的会话探测与 MisLoginForm。 */
+      const warm = peekWarmSnapshot<{ total: number; messages: Array<Partial<MailSummary> & { id: string }> }>('mailbox')
+      if (warm && Array.isArray(warm.messages)) {
+        setTotal(warm.total ?? warm.messages.length)
+        setMessages(warm.messages.map((m) => ({
+          id: m.id, sender: m.sender ?? '', subject: m.subject ?? '',
+          preview: m.preview ?? '', sentAt: m.sentAt ?? '', sizeBytes: m.sizeBytes ?? 0,
+          isRead: m.isRead ?? false, hasAttachments: m.hasAttachments ?? false
+        })))
+        setLoadedCount(warm.messages.length)
+        setLastPageFull(warm.messages.length >= PAGE_SIZE)
+        setPhase('list')
+        setProbing(false)
+        return
+      }
       const found = await probeSessionSid()
       if (cancelled) return
       if (found) {

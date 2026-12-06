@@ -15,7 +15,7 @@ import AppState from './AppState'
 import PlatformAccountGate from './PlatformAccountGate'
 import { AppEntryHostProps } from './types'
 import { getPhyDemoBookings, PHYSICS_DEMO_TIMES, type PhysicsDemoBooking } from '../../api'
-import { takeWarmSnapshot } from '../../lib/autoRefresh'
+import { peekWarmSnapshot } from '../../lib/autoRefresh'
 import { IconRefresh } from '../../icons'
 import { LabAddAllBar, LabAddButtons, LabAddNoticeBar, LabRemoveBar, useLabAdder } from './LabAddToSchedule'
 
@@ -84,7 +84,7 @@ function PhyDemoBody() {
   }, [])
 
   useEffect(() => {
-    void load(false, takeWarmSnapshot<PhysicsDemoBooking[]>('phydemo'))
+    void load(false, peekWarmSnapshot<PhysicsDemoBooking[]>('phydemo'))
   }, [load])
 
   /* 按日期分组，最近的在前 */

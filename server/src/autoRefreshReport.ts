@@ -15,6 +15,7 @@ import { db } from './db.js'
 import { sendMessage } from './feedback.js'
 import { domainLabel, recordDomainChanges, type DataChange, type SnapshotItem } from './changes.js'
 import { AUTO_SOURCE_LABEL, type AutoSource } from './autoRefresh.js'
+import type { AccountPlatform } from './independentAccounts.js'
 import type { CitelSnapshot } from './platformCitel.js'
 import type { PhyVlabSnapshot } from './platformPhyvlab.js'
 import type { PhysicsLab } from './platformPhysicslab.js'
@@ -165,8 +166,15 @@ function bookingItems(bookings: PhysicsDemoBooking[]): SnapshotItem[] {
   })
 }
 
-/** 第三方来源：写快照 + 返回变动，站内信先压住，由报告统一发一条。 */
-export function recordPlatformChanges(userId: number, source: Exclude<AutoSource, 'mis'>, data: unknown): DataChange[] {
+/**
+ * 第三方平台来源：写快照 + 返回变动，站内信先压住，由报告统一发一条。
+ *
+ * ⚠️ 参数类型必须是 AccountPlatform（citel/phyvlab/physicslab/phydemo），
+ * 不能用 `Exclude<AutoSource, 'mis'>`（审查报告 P1-2）：AutoSource 扩到 7 类后，
+ * 后者会包含 exams/mailbox，但它们根本不走平台快照 switch，会被 default 静默丢弃 ——
+ * 考试/邮箱的变动就这样无声无息地消失了。那两类由 recordDomainChanges 直接记录。
+ */
+export function recordPlatformChanges(userId: number, source: AccountPlatform, data: unknown): DataChange[] {
   const silent = { notify: false } as const
   switch (source) {
     case 'citel': {
