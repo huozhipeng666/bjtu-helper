@@ -44,15 +44,17 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
  * 人机验证完成后的首次拉数仍然要能按 source='phyvlab' 走同一套状态机。 */
 export const MANUAL_ONLY_SOURCES: readonly AutoSource[] = ['phyvlab']
 /**
- * 启动轮次允许"探测"的来源：物理在线在用户已绑定且会话有效时可以先试一次，
- * 命中阿里云点选验证就静默跳过（不熔断、不写 STALE），等用户主动完成验证再补同步。
+ * 启动轮次允许"探测"的来源。
  *
- * 为什么不直接把 phyvlab 从 MANUAL_ONLY_SOURCES 删掉（审查报告 P1-1）：
- *   MANUAL_ONLY_SOURCES 还喂给 /state 的 manualOnly 字段与 staleIds 过滤，
- *   删掉会让前端对物理在线误弹"陈旧提示"，违背方案 5 节的"不打断用户"。
- *   两个概念分离：产品语义仍是手动来源，只是启动轮次多一次探测机会。
+ * 2026-12-07 作者确认后**清空**：物理在线的登录页带阿里云点选验证，服务端拿账号密码
+ * 永远过不去（实测稳定抛 captcha-required，偶尔 login-failed），每次探测都是
+ * 一次必败请求 + 一条"需人机验证（已跳过）"的噪音。用户明确要求"先跳过、从同步任务里去掉"。
+ *
+ * 所以现在：物理在线彻底不参与任何自动轮次，也不再出现在顶栏同步列表里
+ * （见 index.ts /state 的 manualOnly 过滤），只在物理在线应用页手动触发。
+ * 保留这个常量与判定函数（空集合）是为了让调用点不用改结构，以后若要恢复探测只改这里。
  */
-export const PROBE_ON_STARTUP_SOURCES: readonly AutoSource[] = ['phyvlab']
+export const PROBE_ON_STARTUP_SOURCES: readonly AutoSource[] = []
 export function isProbeOnStartupSource(v: unknown): v is AutoSource {
   return typeof v === 'string' && (PROBE_ON_STARTUP_SOURCES as readonly string[]).includes(v)
 }
@@ -63,9 +65,11 @@ export function isProbeOnStartupSource(v: unknown): v is AutoSource {
  * ⚠️ 不能直接从 AUTO_SOURCES 里减掉 MANUAL_ONLY_SOURCES（审查报告 P1-1）：
  * manualOnly 是**产品语义**（物理在线需要人机验证，不参与"陈旧提示"），
  * 但方案 3.2-2 要求启动时先探测它一次、命中验证就静默跳过。
- * 所以这里把 PROBE_ON_STARTUP_SOURCES 加回来：自动轮次会探测 phyvlab，
+ * 所以这里把 PROBE_ON_STARTUP_SOURCES 加回来：自动轮次会探测那些来源，
  * 而 /state 的 manualOnly 字段仍是 true，前端不会误弹陈旧提示。
- */
+ *
+ * 2026-12-07 起 PROBE_ON_STARTUP_SOURCES 为空 → 物理在线不参与自动轮次，
+ * 这个 filter 退化成"直接减掉 MANUAL_ONLY_SOURCES"。 */
 export const AUTO_CAPABLE_SOURCES: readonly AutoSource[] = AUTO_SOURCES.filter(
   (s) => !(MANUAL_ONLY_SOURCES as readonly string[]).includes(s) ||
     (PROBE_ON_STARTUP_SOURCES as readonly string[]).includes(s)

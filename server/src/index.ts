@@ -6132,13 +6132,17 @@ app.get('/api/auto-refresh/state', authenticate, requireRealUser, (req, res) => 
        needsVerify= 绑定过，但当前没有可用会话 → 需要重新验证（可操作） */
   const misBound = !!readMisBoundAt(userId)
   const now = Date.now()
+  /* 仅手动来源（物理在线）不进同步列表：2026-12-07 作者确认其登录页带阿里云点选验证，
+     网页端永远过不去，挂在列表里只会制造"需人机验证"的噪音。它的应用页刷新入口不受影响
+     —— 那条路径按 source='phyvlab' 走同一套状态机，只是不再从自动轮次/顶栏驱动。 */
+  const visibleStates = listUserStates(userId).filter((r) => !isManualOnlySource(r.source))
   res.json({
     ok: true,
     enabled: AUTO_REFRESH_ENABLED,
     minIntervalMs: AUTO_REFRESH_MIN_INTERVAL_MS,
     hasMisSession: hasMis,
     misBound,
-    states: listUserStates(userId).map((r) => {
+    states: visibleStates.map((r) => {
       const source = r.source as AutoSource
       /* mis / exams / mailbox 三项都依赖同一个 MisSession（方案 3.3） */
       const needsMis = source === 'mis' || source === 'exams' || source === 'mailbox'

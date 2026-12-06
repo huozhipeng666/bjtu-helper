@@ -82,25 +82,26 @@ async function main() {
   assert.equal(r.body.successCount, 0, '跳过的轮次不应产生成功通知')
   console.log('  PASS  5 分钟节流：跳过回源、不发通知')
 
-  // ①-b 物理在线：产品语义仍是"仅手动"，但启动轮次会先探测一次（2026-12-06 方案 3.2-2）
+  // ①-b 物理在线：登录页带点选验证，网页端永远过不去 → 2026-12-07 起
+  //     彻底不进同步列表、不参与自动轮次（只在应用页手动刷新）。
+  //     验收点：列表里根本没有它、陈旧提示不掺它、显式 target 仍需 force。
   setState(userId, 'phyvlab', { state: 'STALE', last_fail_kind: 'captcha-required' })
   const manualState = await api('/api/auto-refresh/state', {}, cookie)
-  const phyState = manualState.body.states.find((x) => x.source === 'phyvlab')
-  assert.equal(phyState.manualOnly, true, '物理在线未标记为仅手动更新')
-  assert.equal(phyState.probeOnStartup, true, '物理在线未标记为启动可探测')
-  assert.equal(phyState.stale, false, '物理在线不应出现在自动陈旧提示里')
+  assert.ok(
+    !manualState.body.states.some((x) => x.source === 'phyvlab'),
+    '物理在线不应出现在同步状态列表里（已从同步任务中移除）'
+  )
   assert.ok(!manualState.body.staleIds.includes('phyvlab'), 'staleIds 混入了物理在线')
   r = await api('/api/auto-refresh/run', { method: 'POST', body: '{}' }, cookie)
-  assert.ok(r.body.results.some((x) => x.source === 'phyvlab'), '启动轮次应探测物理在线')
   assert.ok(
-    !r.body.results.some((x) => x.source === 'phyvlab' && x.reason === '该来源只支持手动更新'),
-    '自动轮次不应被 manual-only 硬拦截'
+    !r.body.results.some((x) => x.source === 'phyvlab'),
+    '自动轮次不应再探测物理在线'
   )
   r = await api('/api/auto-refresh/run', {
     method: 'POST', body: JSON.stringify({ target: 'phyvlab' })
   }, cookie)
   assert.ok(r.body.skipped && /手动/.test(r.body.reason || ''), '非 force 显式指定物理在线应被拦下')
-  console.log('  PASS  物理在线：启动探测 + 陈旧提示过滤 + 显式需 force')
+  console.log('  PASS  物理在线：不在同步列表、不参与自动轮次、显式需 force')
 
   // ② 熔断期内 → 跳过
   setState(userId, 'citel', {
