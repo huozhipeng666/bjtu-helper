@@ -17,7 +17,14 @@ export interface AutoSourceState {
   source: AutoSource
   label: string
   state: AutoStateKind
+  /** 账号层是否绑定过（教务看学号绑定事实，第三方看是否有账号记录） */
   bound: boolean
+  /**
+   * 绑定过、但服务器端此刻没有可用会话（MIS 会话只活在内存：服务重启或闲置
+   * 2 小时就没了）。此时**必须**给"重新验证"入口 —— 否则用户看到一句"未绑定"，
+   * 却找不到任何能点的地方。
+   */
+  needsVerify?: boolean
   /** 物理在线：产品语义上只可手动更新，不参与自动轮次与陈旧提示 */
   manualOnly: boolean
   /** 启动轮次会探测一次（命中人机验证则静默跳过），与 manualOnly 是两个独立概念 */
@@ -26,7 +33,7 @@ export interface AutoSourceState {
   consecutiveFailures: number
   circuitUntil: number | null
   lastFailKind: string | null
-  /** 最近一次静默跳过原因：captcha_required / mis_expired（不计失败，只用于详情提示） */
+  /** 最近一次静默跳过原因：captcha_required / need_verify / mis_expired（不计失败，只用于详情提示） */
   lastSkipReason?: string | null
   /** 3 小时冷却结束时间；前端用它显示"下次可同步时间" */
   nextAllowedAt?: number | null
@@ -39,6 +46,8 @@ export interface AutoRefreshStateResponse {
   enabled: boolean
   minIntervalMs: number
   hasMisSession?: boolean
+  /** 是否绑定过学号（与 hasMisSession 区分：前者是账号事实，后者是内存会话） */
+  misBound?: boolean
   states: AutoSourceState[]
   staleIds: AutoSource[]
 }

@@ -898,11 +898,13 @@ export default function App() {
   }, [doAutoRefresh, handleMutated])
 
   const handleMisVerify = () => {
-    /* 学号登录入口在个人中心覆盖层：验证成功后重新登录会触发一轮 mis_group 补同步。
-       2026-12-07 合并：主线把「我的」改成了「应用」之上的覆盖层（openProfile），
-       旧的 setTab('profile') 已不存在。 */
-    openProfile()
-    setLoginPrompt({ reason: '请先重新验证学号身份，完成后将自动补同步课程平台、考试与邮箱。' })
+    /* 2026-12-07：这里**不能**再弹 LoginSheet。触发这个提示的用户本来就是登录状态，
+       缺的是"教务会话"而不是"站内会话"；弹登录框只会让他再输一遍站内密码，
+       输完照样没有 MIS 会话（用户反馈"点了没用"）。
+       正确去处是承载 MisLoginForm 的应用页（课程平台作业），那里用学号 + 教务密码
+       登录一次，会话会写进服务端会话池，教务三件套共用。 */
+    openAppEntry({ id: 'homework' })
+    showToast('请用学号 + 教务密码登录一次，成功后回到这里点「重试」即可补齐考试与邮箱')
   }
 
   const handleCaptchaVerify = () => {

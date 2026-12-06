@@ -82,6 +82,11 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   feed_token TEXT,
   role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user','admin')),
+  /* 最近一次用学号成功登录教务的时间（本地时间戳）。
+     MIS 会话只存在内存里，服务重启或闲置 2 小时就没了；没有这一列时，
+     "曾经绑定过学号"这个事实也随之消失，顶栏只能把用户显示成"未绑定"，
+     连"重新验证"的入口都给不出来。只记时间，不记学号/密码。 */
+  mis_bound_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -860,6 +865,9 @@ CREATE TABLE IF NOT EXISTS evaluation_reports (
   ensureCol('courses', 'user_id', 'INTEGER')
   ensureCol('tasks', 'user_id', 'INTEGER')
   ensureCol('users', 'feed_token', 'TEXT')
+  /* 「曾成功用学号登录教务」的时间戳。MIS 会话是内存态，重启即失；
+     没有这一列时顶栏无法区分"从未绑定"与"绑定过但会话过期"，只能一律显示未绑定。 */
+  ensureCol('users', 'mis_bound_at', 'TEXT')
   ensureCol('users', 'nickname', 'TEXT')
   ensureCol('users', 'avatar', 'TEXT')
   ensureCol('users', 'theme', `TEXT NOT NULL DEFAULT 'dark'`)
@@ -1728,6 +1736,27 @@ export function countGuests(): number {
  */
 export function countAdmins(): number {
   return (db.prepare(`SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND is_guest = 0`).get() as { c: number }).c
+}
+
+/**
+ * 记下「该账号成功登录过教务」。MIS 会话只活在内存（见 mis.ts 的会话池），
+ * 服务重启或闲置 2 小时后就没了 —— 而"这个人绑定过学号"是**账号级事实**，
+ * 不该随会话一起蒸发。顶栏同步状态据此区分：
+ *   mis_bound_at 有值 + 无活会话 → 「需重新验证」（可操作）
+ *   mis_bound_at 为空            → 「未绑定」（从未绑定，本来就没有可同步的东西）
+ *
+ * 只写时间戳：学号与教务密码仍只在会话里，绝不落库。
+ */
+export function markMisBound(userId: number): void {
+  if (!Number.isInteger(userId) || userId <= 0) return
+  db.prepare(`UPDATE users SET mis_bound_at = datetime('now') WHERE id = ?`).run(userId)
+}
+
+/** 该账号是否绑定过学号（读 mis_bound_at；空 = 从未成功登录过教务）。 */
+export function readMisBoundAt(userId: number): string | null {
+  const row = db.prepare(`SELECT mis_bound_at FROM users WHERE id = ?`).get(userId) as
+    | { mis_bound_at: string | null } | undefined
+  return row?.mis_bound_at ?? null
 }
 
 /**

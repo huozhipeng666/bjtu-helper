@@ -305,6 +305,27 @@ export function applyFailure(userId: number, source: AutoSource, kind: FailKind)
   return { state: 'STALE', circuitOpened: circuitUntil !== null && cur.circuit_until === null }
 }
 
+/**
+ * 静默跳过（"仅手动"来源在自动探测里没通过）：把这轮当作**没发生**。
+ *
+ * 与 applySuccess 的区别：不写 last_success_at（我们确实没拿到数据，谎报 FRESH
+ * 会让"3 小时内不再拉取"把用户真正需要的重试挡住）；与 applyFailure 的区别：
+ * 不累加失败数、不写 STALE —— 物理在线的密码/验证状态本来就是"用户点了才验证"，
+ * 由自动轮次把它升级成告警，用户除了看到红字什么也做不了。
+ *
+ * 复位 consecutive_failures 是必要的：老版本已经攒下的失败计数若不清零，
+ * 即便从此不再新增，界面也会永远停在"同步失败"。
+ */
+export function applySkipped(userId: number, source: AutoSource): Applied {
+  const cur = readSourceState(userId, source)
+  const nextState: AutoState = cur.last_success_at ? 'FRESH' : 'IDLE'
+  upsert(userId, source, {
+    state: nextState, last_attempt_at: cur.last_attempt_at,
+    consecutive_failures: 0, circuit_until: null, last_fail_kind: null
+  })
+  return { state: nextState, circuitOpened: false }
+}
+
 /* 成功提示不再按"接口成功"发一条泛泛的站内信。
  * 真正的用户价值是"这次变了什么"，由 autoRefreshReport.ts 基于数据 diff
  * 生成一条可进入应用时查看的报告；没有变化就完全不提示。 */

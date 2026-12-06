@@ -17,6 +17,8 @@ import {
   createSession, deleteSession, getSessionUser, findUser, countUsers,
   ensureFeedToken, regenerateFeedToken, getUserByFeedToken, updateProfile, getDisplayName,
   createCaptcha, verifyCaptcha, markOnboarded, dataDirPath, purgeExpired, touchLastSeen,
+  /* 学号绑定事实（mis_bound_at）：会话是内存态，重启后顶栏靠它区分"未绑定/需重新验证" */
+  markMisBound, readMisBoundAt,
   setUserPassword, hashPassword, revokeAllSessions, setUserPasswordHash,
   recordClientError, listClientErrors, tx,
   /* 密码重置申请（学号账号没有可用本地密码，只能靠管理员核实后批准）
@@ -141,7 +143,7 @@ import { PlatformError } from './platformHttp.js'
 /* 账号信息自动更新：规则在 autoRefresh.ts，本文件只负责取数与回包。 */
 import {
   AUTO_CAPABLE_SOURCES, AUTO_REFRESH_ENABLED, AUTO_REFRESH_MIN_INTERVAL_MS, AUTO_REFRESH_TIMEOUT_MS,
-  AUTO_SOURCE_LABEL, AUTO_SOURCES, PROBE_ON_STARTUP_SOURCES, applyFailure, applySuccess, classifyFailure,
+  AUTO_SOURCE_LABEL, AUTO_SOURCES, PROBE_ON_STARTUP_SOURCES, applyFailure, applySkipped, applySuccess, classifyFailure,
   clearSkipNotes, clearUserState, decide, isAutoSource, isManualOnlySource, isProbeOnStartupSource,
   listStaleSources, listUserStates, noteSkip, readSkipNote, readSourceState, release, withTimeout,
   type AutoSource
@@ -2848,6 +2850,9 @@ app.post('/api/auth/mis/login', asyncRoute(async (req, res) => {
     }
 
     try { touchLastSeen(user.id, true) } catch { /* 忽略 */ }
+    /* 学号登录是本项目最常见的绑定路径，绑定事实同样要落库
+       （会话只活 2 小时 / 重启即失，光有会话不足以表达"绑定过"） */
+    try { markMisBound(user.id) } catch { /* 忽略 */ }
 
     const misToken = createSession(user.id)
     /* 评审 H5：教务登录同样落 Cookie（这条路由匿名可达，凭据价值最高）；
@@ -2910,6 +2915,8 @@ app.post('/api/mis/login', authenticate, requireRealUser, asyncRoute(async (req,
     const password = readCredField(body, secret, 'password')
 
     const profile = await misLogin(sid, userId, username, password)
+    /* 绑定事实落库：会话是内存态，重启后顶栏要靠它区分"未绑定"与"需重新验证" */
+    markMisBound(userId)
     res.json({ ok: true, ...profile })
   } catch (err) {
     misFail(res, err)
@@ -6116,17 +6123,26 @@ app.get('/api/auto-refresh/state', authenticate, requireRealUser, (req, res) => 
   const userId = uid(req)
   const accounts = listAccounts(userId)
   const hasMis = !!findUserMisSession(userId)
+  /* ⚠️ hasMis 只代表"服务器内存里此刻有没有活会话"。MIS 会话是内存态，
+     服务重启或闲置 2 小时后必然消失；拿它当"是否绑定"的判据，会让
+     一个绑过学号、有 19 门课 3 场考试的老用户被显示成「未绑定」，
+     并且因为 bound=false 连"重新验证"的按钮都不出现 —— 用户被卡在死路上。
+     所以拆成两个概念：
+       bound      = 账号层是否绑定过（mis_bound_at 有值 / 第三方账号有记录）
+       needsVerify= 绑定过，但当前没有可用会话 → 需要重新验证（可操作） */
+  const misBound = !!readMisBoundAt(userId)
   const now = Date.now()
   res.json({
     ok: true,
     enabled: AUTO_REFRESH_ENABLED,
     minIntervalMs: AUTO_REFRESH_MIN_INTERVAL_MS,
     hasMisSession: hasMis,
+    misBound,
     states: listUserStates(userId).map((r) => {
       const source = r.source as AutoSource
       /* mis / exams / mailbox 三项都依赖同一个 MisSession（方案 3.3） */
       const needsMis = source === 'mis' || source === 'exams' || source === 'mailbox'
-      const bound = needsMis ? hasMis : accounts.some((a) => a.platform === source)
+      const bound = needsMis ? misBound : accounts.some((a) => a.platform === source)
       const manualOnly = isManualOnlySource(source)
       const nextAllowedAt = r.last_success_at ? r.last_success_at + AUTO_REFRESH_MIN_INTERVAL_MS : null
       return {
@@ -6134,6 +6150,8 @@ app.get('/api/auto-refresh/state', authenticate, requireRealUser, (req, res) => 
         label: AUTO_SOURCE_LABEL[source] || source,
         state: r.state,
         bound,
+        /* 绑定过但会话不在：前端必须给出"快速验证"入口，而不是一句未绑定 */
+        needsVerify: needsMis && bound && !hasMis,
         /* 前端据此隐藏物理在线的"自动更新"参与提示，但仍保留应用页手动刷新入口。 */
         manualOnly,
         probeOnStartup: isProbeOnStartupSource(source),
@@ -6233,6 +6251,16 @@ app.post('/api/auto-refresh/run', authenticate, requireRealUser, asyncRoute(asyn
     return accounts.some((a) => a.platform === s)
   })
   if (!bound.length) {
+    /* 显式要同步教务三件套但没有可用会话时，别回一句含糊的"无已绑定账号"：
+       前端要据此弹"重新验证"，而"从未绑定"与"会话过期"是两种完全不同的引导。 */
+    if (isMisGroup || (explicitSource && needsMis(explicitSource))) {
+      const reason = hasMis ? '教务会话已被其他操作占用' : readMisBoundAt(userId) ? 'mis_expired' : '未绑定学号'
+      return res.json({
+        ok: true, skipped: true, reason,
+        results: wanted.map((s) => ({ source: s, skipped: 'mis_expired', reason: '教务会话已过期，需重新验证' })),
+        staleIds: visibleStale(), snapshots: {}
+      })
+    }
     return res.json({ ok: true, skipped: true, reason: '无已绑定账号或陈旧来源', results: [], staleIds: visibleStale(), snapshots: {} })
   }
 
@@ -6348,11 +6376,24 @@ app.post('/api/auto-refresh/run', authenticate, requireRealUser, asyncRoute(asyn
       return { source, ok: true, state: applySuccess(userId, source).state }
     } catch (err) {
       release(userId, source, decision.token)
-      /* 物理在线命中人机验证：自动探测时静默跳过，不熔断、不写 STALE */
-      if (source === 'phyvlab' && !force && err instanceof PlatformError && err.code === 'captcha-required') {
-        /* 记一条进程内跳过提示供 /state 展示；不写库、不熔断、不改 STALE */
-        noteSkip(userId, source, 'captcha_required')
-        return { source, skipped: 'captcha_required', reason: '需人机验证，已静默跳过' }
+      /* 物理在线是「仅手动」来源（manualOnly）。自动轮次只是"顺手探测一次"，
+         探测失败一律静默：不 applyFailure、不写 STALE、不熔断。
+         原先只挡了 captcha-required，但实测更常见的是 login-failed（教务口令改过、
+         或点选验证让密码登录直接被拒），被归成 credential_invalid 后连着记 6 次失败，
+         顶栏就一直挂"同步失败，可重试"——点了重试还是同样的结果，纯噪音。
+         这类失败对用户有意义（要他去重绑/验证），但不该由自动轮次升级成告警。 */
+      if (source === 'phyvlab' && !force && err instanceof PlatformError) {
+        const code = err.code
+        if (code === 'captcha-required') {
+          noteSkip(userId, source, 'captcha_required')
+          applySkipped(userId, source)
+          return { source, skipped: 'captcha_required', reason: '需人机验证，已静默跳过' }
+        }
+        if (code === 'login-failed' || code === 'session-expired') {
+          noteSkip(userId, source, 'need_verify')
+          applySkipped(userId, source)
+          return { source, skipped: 'need_verify', reason: '物理在线需要重新验证，已静默跳过' }
+        }
       }
       const kind = classifyFailure(err)
       const applied = applyFailure(userId, source, kind)
