@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>第一批技术文档 · 考试多形态再加工 + 专注计时/打卡</title>
+<style>
+:root{--ink:#1f2430;--muted:#5b6472;--line:#d8dee8;--bg:#fff;--soft:#f5f7fa;--accent:#1a56a8}
+*{box-sizing:border-box}body{margin:0;background:var(--soft);color:var(--ink);font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.page{max-width:960px;margin:32px auto;background:var(--bg);padding:48px 56px;border:1px solid var(--line);border-radius:6px}
+h1{font-size:26px;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:20px;margin:34px 0 12px;padding-left:10px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:8px 0}ul,ol{margin:8px 0;padding-left:26px}li{margin:4px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600}tr:nth-child(even) td{background:#fafbfd}
+code{background:var(--soft);padding:1px 5px;border-radius:3px;font-family:Consolas,Monaco,monospace;font-size:13px}
+pre{background:#f6f8fb;border:1px solid var(--line);border-radius:4px;padding:14px;overflow:auto}
+pre code{background:none;padding:0}hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+strong{color:var(--accent)}
+@media print{body{background:#fff}.page{margin:0;border:0;padding:0;max-width:none}h2{page-break-after:avoid}table,pre{page-break-inside:avoid}}
+</style></head><body><div class="page"><h1>第一批技术文档 · 考试多形态再加工 + 专注计时/打卡</h1>
+<p><strong>项目</strong>：bjtu-helper（交大小助手） <strong>日期</strong>：2026-12-09 <strong>依据</strong>：《2026-12-09-六功能扩展 · 技术方案》§3、§4、§7、§10 第一批 <strong>文档性质</strong>：实施级技术文档（含功能要求、实现方式、注意事项、验收口径） <strong>本批范围</strong>：考试壁纸、复习待办、倒计时折叠持久化、专注计时（含打卡派生视图） <strong>数据库变更</strong>：无新建表；仅 <code>settings</code> 增加一个顶层可选字段</p>
+<hr>
+<h2>0. 落地前必读：相对技术方案的四处修正</h2>
+<p>写这份文档前重新核对了代码。以下四处今天方案的表述与仓库现状不一致，<strong>以本文档为准</strong>，否则照方案抄会踩坑。</p>
+<p>| # | 方案原文 | 代码事实 | 本文档决定 |</p>
+<p>|---|---|---|---|</p>
+<p>| 1 | 折叠状态存 <code>settings.data.examSprintCollapsed</code> | <code>Settings</code> 接口<strong>没有 <code>data</code> 字段</strong>（<code>web/src/types.ts:190</code>）；<code>PUT /api/settings</code> 是白名单式部分更新，未登记的字段直接忽略 | 新增顶层字段 <code>examSprintCollapsed?: boolean</code>，同时改 <code>server/src/types.ts</code>、<code>server/src/terms.ts</code> 的 <code>normalizeSettings()</code>、<code>PUT /api/settings</code> 白名单、<code>web/src/types.ts</code> 四处 |</p>
+<p>| 2 | 复习任务建议新增内置类型 <code>&#x27;review&#x27;</code>，需双份改 <code>taskType.ts</code> | 任务类型在 2026-11-09 已改造成<strong>内置 3 种 + 任意 1–20 字自定义标签</strong>；<code>isValidTaskType()</code> 已接受中文标签 | 复习任务直接用 <code>type: &#x27;复习&#x27;</code>（自定义标签），<strong>不改 taskType.ts、不改 DDL、不改内置常量</strong> |</p>
+<p>| 3 | 若 <code>wrapText()</code> / <code>roundRect()</code> 未导出就改为导出 | 确认 <code>web/src/lib/shareImage.ts:53,76</code> 两个函数均为模块内私有 <code>function</code> | 先把它们改成 <code>export function</code>，壁纸模块直接 import，禁止复制一份实现 |</p>
+<table><thead><tr><th>4</th><th>专注只要三处快捷跳转；打卡放&quot;首页/个人中心&quot;</th><th>用户 2026-12-09 拍板</th><th>专注做成<strong>独立应用页</strong>（<code>FocusApp</code> + 应用入口三处同步）；打卡连续天数/热力格<strong>只在专注应用页内展示</strong>，不进首页、不进个人中心</th></tr></thead><tbody>
+</tbody></table>
+<p>另外两处属于&quot;方案没写错但不完整&quot;，在正文里补齐：考试改期时复习任务的清理路径（<code>exams</code> 删除不级联 <code>tasks</code>）、登出时本地专注数据的处理口径。</p>
+<hr>
+<h2>1. 功能要求总览</h2>
+<p>| 编号 | 功能 | 用户可见要求 | 硬边界 |</p>
+<p>|---|---|---|---|</p>
+<p>| A | 考试壁纸 | 选考试 → 生成竖版图片 → 预览 → 保存/分享；可选是否显示考场、座位号、倒计时 | 座位号默认关闭；倒计时口径与首页一致；不含姓名等个人信息 |</p>
+<p>| B | 复习待办 | 一场考试可一键生成&quot;考前 N 天&quot;复习任务；重复点击不产生重复项；教务改期后截止日跟着变 | 复用既有 <code>ddl_import_links</code> 幂等；不动 <code>exams.task_id</code>；不覆盖用户改过的状态/优先级 |</p>
+<p>| C | 倒计时折叠 | 首页考试冲刺卡片的展开/收起状态跨页面保持 | 存个人设置，不存学期设置；缺席时按&quot;折叠&quot;兼容老账号 |</p>
+<table><thead><tr><th>D</th><th>专注计时 + 打卡</th><th>番茄钟/正计时、防息屏；结束记一笔时长；应用页内看连续天数与本周热力格；支持补记与周报导出</th><th>纯前端、不上云、不建表、不接通知；500 条上限</th></tr></thead><tbody>
+</tbody></table>
+<p><strong>明确不做</strong>（本批）：独立倒计时实体、考试提醒推送（已由 <code>.ics</code> VALARM + 原生闹钟覆盖）、跨设备同步、专注排行榜、打卡表、复习任务的社交化。</p>
+<hr>
+<h2>2. 通用约束（继承技术方案 §1，不再展开）</h2>
+<ol><li>类型双份同步：<code>server/src/types.ts</code> 与 <code>web/src/types.ts</code>。</li><li>新读接口挂 <code>authenticate</code>；本批无 UGC 写接口，不强制 <code>requireRealUser</code>。</li><li><code>/api</code> 统一 <code>no-store</code>，新接口不要覆盖。</li><li>两表写入必须 <code>tx()</code>；<strong><code>tx()</code> 不可嵌套</strong>，路由已开事务时内层函数不要再开。</li><li>前端所有新 load 用 <code>useAbortController().begin()</code>；<code>signal.aborted</code> 后不 setState。</li><li>新增应用入口同步三处：<code>appRegistry.ts</code> 的 <code>APP_ENTRIES</code>、<code>AppEntryHost.tsx</code> 的 switch、后端路由（本批专注是纯前端，无后端路由，但前两处不能漏）。</li><li>CSS 类名与 <code>styles.css</code> 对齐，改名前 grep 全文。</li><li><code>npm run typecheck</code>（含 scripts）零错误为硬门槛。</li></ol>
+<hr>
+<h2>3. 功能 A：考试壁纸</h2>
+<h3>3.1 功能要求</h3>
+<ul><li>入口：考试应用（<code>ExamsApp.tsx</code>）每条考试的操作区增加&quot;生成壁纸&quot;；进入 <code>ShareImagePreview</code> 全屏预览。</li><li>输出：固定 <code>1170 × 2532</code> 像素的 dataURL，可直接交给 <code>saveFile.ts</code> 走原生桥保存，浏览器端回退为下载。</li><li>选项（默认）：<code>showLocation: true</code>、<code>showSeat: false</code>、<code>showCountdown: true</code>、<code>theme: &#x27;light&#x27;</code>。</li><li>展示字段：课程名、考试日期、开始—结束时间、考场（可选）、座位号（默认不显示）、倒计时文案。</li><li>缺时间信息时写&quot;时间待定&quot;，禁止出现 <code>NaN</code>、<code>Invalid Date</code>、<code>undefined</code>。</li></ul>
+<h3>3.2 如何实现</h3>
+<p><strong>第一步：导出底座工具函数</strong></p>
+<p><code>web/src/lib/shareImage.ts</code> 中 <code>roundRect()</code>（第 53 行）与 <code>wrapText()</code>（第 76 行）改为 <code>export function</code>。这两个函数已经处理了圆角矩形和中文按宽度折行，壁纸直接复用；复制一份会导致一处修 bug 另一处没修。</p>
+<p><strong>第二步：新增 <code>web/src/lib/examWallpaper.ts</code></strong></p>
+<pre><code>import type { Exam } from &#x27;../types&#x27;
+import { buildExamTimeline, countdownOf } from &#x27;./examWindow&#x27;
+import { roundRect, wrapText } from &#x27;./shareImage&#x27;
+
+export interface ExamWallpaperOptions {
+  showSeat: boolean        // 默认 false
+  showLocation: boolean    // 默认 true
+  showCountdown: boolean   // 默认 true
+  theme: &#x27;light&#x27; | &#x27;dark&#x27;  // 默认 light，壁纸是对外产物
+}
+
+export function buildExamWallpaper(
+  exams: Exam[],
+  now: Date,
+  opts: Partial&lt;ExamWallpaperOptions&gt; = {}
+): string  // dataURL</code></pre>
+<p>关键点：</p>
+<ol><li><strong>倒计时不许自己算</strong>。先 <code>buildExamTimeline(exams, now)</code>，再对目标考试用 <code>countdownOf(item, now)</code> 拿 <code>label</code>。<code>examWindow.ts</code> 是倒计时唯一权威；它已经处理了&quot;教务只给开始时间、没给结束时间&quot;的窗口兜底（默认 120 分钟）和非法日期直接丢弃的逻辑。</li><li><strong>尺寸固定 1170 × 2532</strong>。不要用 <code>devicePixelRatio</code>——不同设备导出尺寸不一致，用户无法预期。</li><li><strong>文字折行</strong>走 <code>wrapText(ctx, text, maxWidth, maxLines)</code>；超出 <code>maxLines</code> 时末尾加省略号，不溢出画布。</li><li><strong>数据过滤</strong>：<code>buildExamTimeline()</code> 已经丢掉已结束和日期非法的考试；若传入的考试全部被过滤，返回一张写有&quot;暂无待考科目&quot;的占位图，而不是空白图。</li><li><strong>隐私开关</strong>：<code>showSeat</code> 为 true 时，在生成前由调用方弹出二次确认（见 3.3）。</li></ol>
+<p><strong>第三步：接入预览与保存</strong></p>
+<ul><li><code>web/src/components/ExamSprintCard.tsx</code> 展开态、<code>web/src/components/apps/ExamsApp.tsx</code> 列表项各加一个&quot;生成壁纸&quot;按钮；</li><li>复用 <code>web/src/components/ShareImagePreview.tsx</code> 展示 dataURL（它已有长按/点击保存流程）；</li><li>保存走 <code>web/src/lib/saveFile.ts</code>，不新写下载逻辑。</li></ul>
+<h3>3.3 注意事项</h3>
+<ul><li><strong>座位号是个人信息</strong>。座位号 + 考场 + 姓名（若将来加）组合起来可定位到个人；壁纸天然是会被发到社交平台的产物，因此 <code>showSeat</code> 默认 false，且每次打开开关都要有&quot;图片可能包含个人信息，确认分享对象&quot;的确认框。</li><li><strong>缺时间的表现</strong>：<code>examWindow()</code> 对没有结束时间的考试会补一个 120 分钟的推算窗口，<code>endEstimated: true</code>。壁纸上的时间建议写成&quot;09:00 起（结束时间待定）&quot;，不要把这个推算值当成教务公布的确定信息。</li><li><strong>不要用 <code>toISOString()</code> 格式化日期</strong>，会按 UTC 偏移一天。日期文案用 <code>web/src/lib/date.ts</code> 的 <code>parseISODate()</code> / <code>fmtDateCN()</code>。</li><li><strong>颜色</strong>：主题固定浅色底（默认 light），<code>theme: &#x27;dark&#x27;</code> 只作为预留；<code>dark</code> 下要保证文字对比度，不能只改背景色。</li><li><strong>性能</strong>：一次性生成多张壁纸时不要同步循环调用 <code>buildExamWallpaper()</code>，逐张生成并在 <code>requestAnimationFrame</code> 之间让出主线程，避免低端机卡死。</li></ul>
+<hr>
+<h2>4. 功能 B：复习待办（考前 N 天）</h2>
+<h3>4.1 功能要求</h3>
+<ul><li>每条考试提供&quot;生成复习计划&quot;按钮，默认提前天数 <code>[7, 3, 1]</code>，用户可勾选，最多 5 档，范围 1–30 天。</li><li>同一场考试重复点击、重复勾选同一档位，<strong>不产生重复任务</strong>。</li><li>教务改期后再次同步，已生成的复习任务 <code>due_date</code> 自动跟着考试日期走。</li><li>用户手动改过的任务标题、状态、优先级、备注，<strong>不被同步覆盖</strong>。</li><li>返回结果明确区分&quot;本次新建&quot;与&quot;已存在复用&quot;，前端要给出对应提示。</li></ul>
+<h3>4.2 数据模型与幂等口径</h3>
+<p>复用现成映射表，不新建表：</p>
+<pre><code>-- server/src/db.ts:411 已存在
+PRIMARY KEY (user_id, source, source_key)</code></pre>
+<p>| 字段 | 取值 |</p>
+<p>|---|---|</p>
+<p>| <code>source</code> | 固定 <code>&#x27;examreview&#x27;</code> |</p>
+<p>| <code>source_key</code> | <code>examreview:&lt;examId&gt;:D-&lt;n&gt;</code>，如 <code>examreview:42:D-7</code> 表示考试前 7 天 |</p>
+<table><thead><tr><th><code>task_id</code></th><th>指向 <code>tasks.id</code>，<code>ON DELETE CASCADE</code></th></tr></thead><tbody>
+</tbody></table>
+<p><strong>为什么不用 <code>exams.task_id</code></strong>：该列已被&quot;考试当天 DDL&quot;占用（<code>examToTask()</code> 在 <code>server/src/lib.ts:276</code>），语义是&quot;考试当天&quot;。复习任务是另一类任务，混用会让一处改期影响另一处。</p>
+<p><strong>为什么不用内置 <code>&#x27;review&#x27;</code> 类型</strong>：见 §0 第 2 条。<code>type: &#x27;复习&#x27;</code> 是合法自定义标签，<code>taskTypeLabel()</code> 会原样显示，筛选按字符串匹配即可，零改动。</p>
+<h3>4.3 接口契约</h3>
+<pre><code>POST /api/exams/:id/review-plan
+认证：authenticate
+Body:   { offsets: number[] }   // 1-30，最多 5 个，去重升序
+Response: { created: number, reused: number, tasks: Task[] }
+错误：  400 参数非法 / 404 考试不存在（走 fail(res, err) + HttpError）</code></pre>
+<p><strong>服务端实现步骤</strong>（建议放进 <code>server/src/index.ts</code> 考试路由区块，紧邻 <code>/api/exams/:id/to-task</code>）：</p>
+<ol><li>校验 <code>examId</code> 属于当前用户；取考试记录（不存在 → 404）。</li><li>归一化 <code>offsets</code>：必须非空数组、元素为 1–30 的整数、去重升序、长度 ≤ 5；否则 400。</li><li><code>tx(() =&gt; { ... })</code> 内完成全部写入，一次事务：</li></ol>
+<ul><li>按 <code>source=&#x27;examreview&#x27;</code> 查出该考试现有的全部映射（<code>source_key LIKE &#x27;examreview:&lt;id&gt;:D-%&#x27;</code>）；</li><li>对每个 offset：</li><li>计算 <code>dueDate = toISODate(addDays(parseISODate(exam.examDate), -offset))</code>（服务端日期工具在 <code>server/src/date.ts</code>，不要用 <code>toISOString()</code>）；</li><li>映射存在且任务仍在 → <code>UPDATE tasks SET due_date = ? WHERE id = ? AND user_id = ?</code>，只改 <code>due_date</code>；<code>reused++</code>；</li><li>映射存在但任务已被用户删除 → 映射因 <code>ON DELETE CASCADE</code> 已不存在，按新建处理，<code>created++</code>；</li><li>映射不存在 → <code>INSERT INTO tasks (..., type=&#x27;复习&#x27;, due_date=..., priority=&#x27;medium&#x27;, status=&#x27;pending&#x27;, notes=&#x27;考前 N 天复习 · 由考试计划生成&#x27;)</code>，再 <code>INSERT INTO ddl_import_links (user_id, &#x27;examreview&#x27;, source_key, task_id) ... ON CONFLICT(...) DO UPDATE SET task_id=excluded.task_id, updated_at=datetime(&#x27;now&#x27;)</code>；</li><li>本次 offsets 里没出现的历史档位（用户取消了 7 天档）：<strong>删除对应映射与任务</strong>，否则复习计划越攒越多。删除前确认任务未被用户手动改过（<code>notes</code> 仍等于生成时的固定文案且 <code>status=&#x27;pending&#x27;</code>），改过则保留任务、只删映射，避免丢用户内容。</li></ul>
+<ol><li>返回 <code>created</code> / <code>reused</code> / 最新任务列表。</li></ol>
+<p><strong>考试改期与删除的联动</strong>：</p>
+<ul><li><code>replaceExams()</code>（<code>server/src/lib.ts</code> 约 340 行）已有&quot;先捞旧 <code>task_id</code> 映射、删完再回填&quot;的模式。复习任务按同样方式处理：删除教务考试前，按 <code>source_key</code> 前缀收集 <code>examreview:&lt;examId&gt;:D-%</code> 对应的 <code>task_id</code>；重新插入后，用<strong>新的</strong> <code>examId</code> 重建 <code>source_key</code> 并更新 <code>due_date</code>，避免老 examId 留下孤儿映射。</li><li>考试被<strong>永久删除</strong>（用户手动删除、非整表替换）：<code>exams</code> 表删除不会级联 <code>tasks</code>。必须在删除路由里显式清理该考试 owner 的 <code>examreview:&lt;examId&gt;:D-%</code> 映射与对应任务，否则 DDL 列表里会留下永远不知道来自哪场考试的复习任务。</li></ul>
+<p><strong>前端落点</strong>：</p>
+<p>| 文件 | 改动 |</p>
+<table><thead><tr><th>---</th><th>---</th></tr></thead><tbody>
+<tr><td><code>web/src/components/apps/ExamsApp.tsx</code></td><td>每条考试增加&quot;生成复习计划&quot;按钮，展开档位选择器（默认 <code>[7,3,1]</code>）</td></tr>
+<tr><td><code>web/src/components/ExamSprintCard.tsx</code></td><td>展开态显示&quot;距开考 N 天 · 已安排 M 项复习&quot;</td></tr>
+</tbody></table>
+<h3>4.4 注意事项</h3>
+<ul><li><strong>不要嵌套事务</strong>：<code>tx()</code> 在 <code>ddlImport.ts:162</code> 明确标注&quot;调用方不要再包 tx()&quot;。本接口自己开事务，内部辅助函数不要再开。</li><li><strong>只改 <code>due_date</code></strong>：<code>status</code>、<code>priority</code> 是用户勾过的，<code>notes</code> 可能加过补充说明。照搬 <code>applyDdlUpserts()</code> 的克制策略（<code>server/src/ddlImport.ts:199</code> 注释）。</li><li><strong>日期计算必须在服务端</strong>：前端只传 offsets，避免两端时区不一致导致截止日差一天。</li><li><strong>改期后要提示用户</strong>：复习任务截止日被自动调整时，前端给出&quot;考试日期已变更，复习计划已同步更新&quot;的提示，不要静默改动。</li><li><strong>权限</strong>：这是任务写入，挂 <code>authenticate</code> 即可；不生成 UGC 内容，无需 <code>requireRealUser</code>。</li><li><strong>单测必须覆盖&quot;同一 offsets 点两次&quot;</strong>，只有单测过不算，smoke 要打真实接口（见 §10）。</li></ul>
+<hr>
+<h2>5. 功能 C：倒计时折叠状态持久化</h2>
+<h3>5.1 功能要求</h3>
+<ul><li>首页考试冲刺卡片默认折叠，只显示剩余门数；用户展开后，离开首页再回来仍保持展开。</li><li>换设备、重新登录不要求保持（个人设置会同步则自然保持）。</li><li>老账号没有这个字段时按&quot;折叠&quot;处理，不改变现有首页观感。</li></ul>
+<h3>5.2 如何实现（四处同步，缺一不可）</h3>
+<ol><li><strong><code>server/src/types.ts</code></strong>：<code>Settings</code> 增加 <code>examSprintCollapsed?: boolean</code>。</li><li><strong><code>web/src/types.ts:190</code> 的 <code>Settings</code></strong>：同步增加同名字段和注释。</li><li><strong><code>server/src/terms.ts:69</code> 的 <code>normalizeSettings()</code></strong>：补默认值 <code>examSprintCollapsed: settings.examSprintCollapsed === true</code>，保证老账号读出来是稳定的 <code>false</code>，而不是 <code>undefined</code>。</li><li><strong><code>server/src/index.ts:1988</code> 的 <code>PUT /api/settings</code></strong>：在白名单分支里加</li></ol>
+<pre><code>if (&#x27;examSprintCollapsed&#x27; in body) {
+  next = { ...next, examSprintCollapsed: body.examSprintCollapsed === true }
+}</code></pre>
+<p>严格沿用 <code>ddlAutoSyncCitel</code> 的做法：<strong>缺席即不动</strong>，只接受布尔值，脏值按 <code>false</code>（fail-safe，宁可折叠也不要突然展开占满首页）。</p>
+<ol><li><strong><code>web/src/components/ExamSprintCard.tsx:24</code></strong>：把 <code>useState(true)</code> 改为由外部传入初值，切换时调 <code>updateSettings({ examSprintCollapsed: next })</code>；写入失败时回滚本地状态并提示，不要让用户以为保存成功了。</li></ol>
+<h3>5.3 注意事项</h3>
+<ul><li><strong>不要放进 <code>settings.data</code></strong>，这个字段不存在（§0 第 1 条）。</li><li><strong>不要放进学期设置（<code>terms[]</code>）</strong>：折叠是个人偏好，切换学期不该重置。</li><li><strong>不要给这个字段做 <code>GET /api/home</code> 的聚合</strong>：首页本来就会拉 settings，多带一个布尔字段即可，不新增接口。</li><li><strong>写入频率</strong>：只在用户主动点展开/收起时写，不要每次渲染都写。</li></ul>
+<hr>
+<h2>6. 功能 D：专注计时 + 打卡（独立应用页）</h2>
+<h3>6.1 功能要求</h3>
+<ul><li>两种模式：番茄钟（默认 25 分钟）、正计时。</li><li>计时中防息屏；不支持的浏览器给出&quot;请保持页面在前台&quot;的提示，不报错。</li><li>结束后记一笔会话，包含来源（任务/课程/教室/手动）、关联 id、标题、起止时间、时长。</li><li>独立应用页展示：计时器、今日/本周统计、连续打卡天数、本周 7 格热力格、会话列表、周报导出。</li><li>支持&quot;补记&quot;一条 <code>durationSec = 0</code> 的会话并明确标注&quot;补记&quot;。</li><li>三处快捷跳转：任务详情、空教室列表、&quot;下一节课&quot;。</li></ul>
+<h3>6.2 数据模型（纯前端，无表无接口）</h3>
+<p><strong>新增 <code>web/src/lib/focusTimer.ts</code></strong>：</p>
+<pre><code>export type FocusMode = &#x27;pomodoro&#x27; | &#x27;countup&#x27;
+export interface FocusSession {
+  id: string                 // 本地 uuid
+  startedAt: number          // epoch ms
+  endedAt: number
+  durationSec: number
+  sourceType: &#x27;task&#x27; | &#x27;course&#x27; | &#x27;classroom&#x27; | &#x27;manual&#x27;
+  sourceId?: number | string
+  label: string
+  makeup?: boolean           // 补记标记
+}
+export function elapsedSec(startedAt: number, now: number): number
+export function formatClock(sec: number): string
+export function shortSession(s: FocusSession): FocusSession</code></pre>
+<p>先写纯函数再写 UI：<code>elapsedSec</code> 的边界（负数、跨天、暂停续算）靠手动点是测不出来的，纯函数可以直接单测。</p>
+<p><strong>持久化</strong>：<code>localStorage</code> 键 <code>bjtu-focus-sessions</code>，上限 500 条；写入前用 <code>shortSession()</code> 裁剪掉 <code>label</code> 等大字段的冗余内容，超出 500 条丢弃最旧的。读写都要 <code>try/catch</code>：隐私模式或配额满时静默降级为&quot;本次会话不保存&quot;，不能让计时器本身崩掉。</p>
+<p><strong>计时口径</strong>：用 <code>Date.now() - startedAt</code> 计算，<strong>不要用 <code>setInterval</code> 累加</strong>——切后台后定时器被节流，累加值会明显小于真实时长。<code>setInterval</code> 只负责刷新显示，<code>now</code> 每次重新取。</p>
+<p><strong>防息屏</strong>：</p>
+<pre><code>const lock = await navigator.wakeLock?.request(&#x27;screen&#x27;)
+// visibilitychange 隐藏时 lock.release()
+// 组件卸载、会话结束时 release()</code></pre>
+<p>不支持时只提示一次，不反复弹。</p>
+<p><strong>应用入口三处同步</strong>：</p>
+<p>| 文件 | 改动 |</p>
+<table><thead><tr><th>---</th><th>---</th></tr></thead><tbody>
+<tr><td><code>web/src/components/AppEntryHost.tsx</code></td><td>switch 增加 <code>case &#x27;focus&#x27;</code>，渲染 <code>FocusApp</code></td></tr>
+<tr><td><code>web/src/components/apps/FocusApp.tsx</code></td><td>新建：计时器 + 统计 + 热力格 + 列表 + 周报导出</td></tr>
+</tbody></table>
+<p><strong>快捷跳转</strong>：</p>
+<p>| 文件 | 携带参数 |</p>
+<table><thead><tr><th>---</th><th>---</th></tr></thead><tbody>
+<tr><td><code>web/src/components/apps/OccupancyApp.tsx</code></td><td><code>sourceType:&#x27;classroom&#x27;, label: 教室号</code></td></tr>
+<tr><td><code>web/src/components/ScheduleView.tsx</code>（&quot;下一节课&quot;）</td><td><code>sourceType:&#x27;course&#x27;, sourceId: course.id, label: course.name</code></td></tr>
+</tbody></table>
+<h3>6.3 打卡（派生视图，只在专注应用页）</h3>
+<ul><li>规则：一天内有 ≥1 条 <code>FocusSession</code>（含补记）即当天打卡；连续天数按<strong>本地日期</strong>计算。</li><li>日期函数用 <code>web/src/lib/date.ts</code> 的 <code>toISODate()</code> / <code>addDays()</code> / <code>parseISODate()</code>，<strong>禁止 <code>toISOString()</code></strong>（UTC 偏移会把晚上 23 点的会话算到第二天）。</li><li>热力格显示最近 7 天，今天未完成时给空心格，不要用&quot;未打卡&quot;文案制造焦虑。</li><li>补记：插一条 <code>durationSec: 0, sourceType: &#x27;manual&#x27;, makeup: true</code> 的会话，列表里显示&quot;补记&quot;角标。</li><li>周报导出复用 <code>web/src/lib/markdownExport.ts</code>，输出本周会话数与总时长；不新写导出器。</li></ul>
+<h3>6.4 注意事项</h3>
+<ul><li><strong>退出登录</strong>：<code>FocusSession</code> 存在 localStorage 里，不随账号切换。当前项目的登出流程会 <code>purgeApiCaches()</code> / <code>pruneUserSnapshots(&#x27;&#x27;)</code>，但不会清 <code>bjtu-focus-sessions</code>。这是刻意的（个人习惯数据不因切换账号丢失），但要在应用页写明&quot;数据仅保存在本机，清除浏览器数据会丢失&quot;，避免用户误以为已上云。</li><li><strong>隐私</strong>：会话 <code>label</code> 可能带任务名/教室号，属于本地数据，不上传、不进日志、不进任何 <code>/api</code> 请求体。</li><li><strong>页面隐藏</strong>：<code>visibilitychange</code> 到 hidden 时释放 Wake Lock，但<strong>不要停止计时</strong>——回来后按 <code>Date.now()</code> 差值补齐即可。</li><li><strong>Wake Lock 权限</strong>：这是浏览器能力，不需要用户授权弹窗；不支持时降级提示即可。</li><li><strong>不做通知</strong>：不接系统通知、不排原生闹钟（项目铁律：Android 13+ 权限只能手势触发，这里没必要引入）。</li><li><strong>上限与裁剪</strong>：500 条不是&quot;硬性删除&quot;，是写入时滚动丢弃；用户看到的历史可能比实际少，不要给&quot;数据已丢失&quot;的报错。</li></ul>
+<hr>
+<h2>7. 文件改动清单</h2>
+<p>| 文件 | 类型 | 功能 |</p>
+<table><thead><tr><th>---</th><th>---</th><th>---</th></tr></thead><tbody>
+<tr><td><code>web/src/lib/examWallpaper.ts</code></td><td>新增</td><td>A：壁纸生成</td></tr>
+<tr><td><code>web/src/components/ExamSprintCard.tsx</code></td><td>改</td><td>A/B/C：壁纸入口、复习计数、折叠受控</td></tr>
+<tr><td><code>web/src/components/apps/ExamsApp.tsx</code></td><td>改</td><td>A/B：壁纸与复习计划按钮</td></tr>
+<tr><td><code>web/src/api.ts</code></td><td>改</td><td>B/C：<code>createExamReviewPlan</code>、<code>updateSettings</code> 已有</td></tr>
+<tr><td><code>server/src/index.ts</code></td><td>改</td><td>B/C：复习计划接口、settings 白名单</td></tr>
+<tr><td><code>server/src/terms.ts</code></td><td>改</td><td>C：<code>normalizeSettings</code> 默认值</td></tr>
+<tr><td><code>server/src/types.ts</code>、<code>web/src/types.ts</code></td><td>改</td><td>C：Settings 字段</td></tr>
+<tr><td><code>server/src/lib.ts</code></td><td>改</td><td>B：<code>replaceExams</code> 复习映射回填、考试删除清理</td></tr>
+<tr><td><code>web/src/lib/focusTimer.ts</code></td><td>新增</td><td>D：纯函数</td></tr>
+<tr><td><code>web/src/components/apps/FocusApp.tsx</code></td><td>新增</td><td>D：应用页</td></tr>
+<tr><td><code>web/src/lib/appRegistry.ts</code>、<code>web/src/components/AppEntryHost.tsx</code></td><td>改</td><td>D：入口三处同步</td></tr>
+<tr><td><code>web/src/components/TaskDetailModal.tsx</code>、<code>apps/OccupancyApp.tsx</code>、<code>ScheduleView.tsx</code></td><td>改</td><td>D：快捷跳转</td></tr>
+<tr><td><code>web/src/styles.css</code></td><td>改</td><td>A/D：壁纸预览、热力格、计时器样式</td></tr>
+</tbody></table>
+<hr>
+<h2>8. 接口清单</h2>
+<p>| 方法 | 路径 | 认证 | 说明 |</p>
+<table><thead><tr><th>---</th><th>---</th><th>---</th><th>---</th></tr></thead><tbody>
+<tr><td>PUT</td><td><code>/api/settings</code></td><td><code>authenticate</code></td><td>扩展 <code>examSprintCollapsed</code> 字段</td></tr>
+</tbody></table>
+<p>无其它新增接口。所有错误走 <code>fail(res, err)</code>，<code>HttpError</code> 从 <code>lib.ts</code> 引入。</p>
+<hr>
+<h2>9. 验收矩阵</h2>
+<p>| # | 验收项 | 通过标准 |</p>
+<p>|---|---|---|</p>
+<p>| 1 | 壁纸尺寸 | 导出 1170×2532，文字不截断 |</p>
+<p>| 2 | 壁纸隐私 | 默认无座位号；打开开关有二次确认 |</p>
+<p>| 3 | 壁纸口径 | 倒计时文案与首页 <code>countdownOf()</code> 完全相同 |</p>
+<p>| 4 | 复习幂等 | 同一考试点两次&quot;生成复习计划&quot;，任务数不变，<code>reused &gt; 0</code> |</p>
+<p>| 5 | 复习改期 | 教务改期重同步后，复习任务 <code>due_date</code> 变化 |</p>
+<p>| 6 | 复习边界 | offsets 传 <code>0</code> / <code>31</code> / 6 项 / 重复值 → 400 |</p>
+<p>| 7 | 折叠持久化 | 展开后切页再回，仍展开；老账号默认折叠 |</p>
+<p>| 8 | 专注计时 | 切标签页/锁屏再回来，计时不跳变 |</p>
+<p>| 9 | Wake Lock | 页面隐藏后释放，不报错 |</p>
+<p>| 10 | 本地上限 | 超过 500 条时最旧的被丢弃，无 QuotaExceededError |</p>
+<p>| 11 | 打卡日期 | 23:30 完成的会话算当天；跨月连续天数正确 |</p>
+<table><thead><tr><th>12</th><th>应用入口</th><th>首页出现&quot;专注&quot;入口，点击进入应用页，三个快捷跳转可用</th></tr></thead><tbody>
+</tbody></table>
+<hr>
+<h2>10. 测试计划</h2>
+<ol><li><strong>类型</strong>：<code>npm run typecheck</code>（含 scripts）零错误。</li><li><strong>纯函数单测</strong>：</li></ol>
+<ul><li><code>focusTimer.ts</code>：<code>elapsedSec</code> 跨天/暂停/负数、<code>formatClock</code> 补零、<code>shortSession</code> 裁剪；</li><li><code>examWallpaper.ts</code>：所有倒计时文案与 <code>countdownOf()</code> 一致（用同一组 fixtures）；</li><li><code>date.ts</code>：23:30 → 当日、跨月连续天数。</li></ul>
+<ol><li><strong>接口 smoke</strong>（必须打真实接口，单测通过不算）：</li></ol>
+<ul><li>连续两次 <code>POST /api/exams/:id/review-plan { offsets:[7,3,1] }</code>，确认第二次 <code>created=0</code>；</li><li>改考试日期后重调，确认任务 <code>due_date</code> 已更新；</li><li><code>PUT /api/settings { examSprintCollapsed: true }</code> → <code>GET /api/settings</code> 读回 true；只传 <code>periods</code> 时该字段不变。</li></ul>
+<ol><li><strong>回归</strong>：<code>npm run verify</code>（本机沙箱禁嵌套子进程时按既有方式手动逐步，测试加 <code>-- --skip-build</code>）。</li></ol>
+<hr>
+<h2>11. 风险登记</h2>
+<p>| 风险 | 影响 | 缓解 |</p>
+<p>|---|---|---|</p>
+<p>| 壁纸泄露座位号 | 个人信息外泄 | 默认关闭 + 二次确认 |</p>
+<p>| 倒计时口径分叉 | 壁纸与首页数字不一致 | 统一调 <code>countdownOf()</code>，单测用同一 fixtures |</p>
+<p>| 复习任务重复/孤儿 | DDL 列表被污染 | <code>ddl_import_links</code> 唯一键 + 事务 + 考试删除显式清理 |</p>
+<p>| <code>tx()</code> 嵌套 | 运行时 500 | 接口层开事务，辅助函数不开 |</p>
+<p>| settings 字段漏改一处 | 前端写了不生效 | §5.2 四处同步列入 checklist |</p>
+<p>| localStorage 超配额 | 专注记录丢失 | 500 条上限 + <code>shortSession()</code> 裁剪 + try/catch 降级 |</p>
+<table><thead><tr><th>本地日期用 UTC</th><th>打卡日期差一天</th><th>只用 <code>date.ts</code> 本地日期函数，禁 <code>toISOString()</code></th></tr></thead><tbody>
+</tbody></table>
+<hr>
+<h2>12. 交付顺序</h2>
+<ol><li>C（折叠持久化，最小闭环，先验证 settings 链路）</li><li>A（壁纸，底座已齐）</li><li>B（复习待办，涉及后端与事务，单独验）</li><li>D（专注应用页，纯前端，最后做避免占住主流程）</li></ol>
+<p>每一步做完跑一次 typecheck；B 完成后必须打真实接口 smoke，再进入下一步。</p></div></body></html>

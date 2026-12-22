@@ -4,6 +4,7 @@ import { updateTask } from '../api'
 import { relativeDueText } from '../lib/date'
 import { PRIORITY_COLOR, PRIORITY_LABEL } from '../constants'
 import { taskTypeLabel } from '../lib/taskType'
+import { startFocusFrom } from '../lib/focusTimer'
 import { extractPlainNoteLines, parseNotesChecklist, toggleChecklistLine } from '../lib/taskChecklist'
 import { IconCalendar, IconCheck } from '../icons'
 import Modal from './Modal'
@@ -127,6 +128,18 @@ export default function TaskDetailModal({
                 title={inCalendar ? '已加入系统日历（点击可按最新截止时间更新）' : '加入系统日历提醒'}
               >
                 {inCalendar ? '更新日历提醒' : '加入日历提醒'}
+              </button>
+            )}
+            {!done && (
+              <button
+                className="btn btn-ghost"
+                title="打开专注计时，自动以这条任务为标题开始"
+                onClick={() => {
+                  startFocusFrom({ sourceType: 'task', sourceId: task.id, label: task.title })
+                  onClose()
+                }}
+              >
+                专注 25 分钟
               </button>
             )}
             {onEdit && (

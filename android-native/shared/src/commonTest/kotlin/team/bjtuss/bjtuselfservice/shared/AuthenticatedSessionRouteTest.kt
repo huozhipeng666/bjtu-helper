@@ -1,0 +1,31 @@
+package team.bjtuss.bjtuselfservice.shared
+
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class AuthenticatedSessionRouteTest {
+    @Test
+    fun everyApplicationEntryCanOpenAfterRemovingItFromTheBottomBar() {
+        val tabs = listOf(team.bjtuss.bjtuselfservice.shared.feature.shell.AppSection.HOME,
+            team.bjtuss.bjtuselfservice.shared.feature.shell.AppSection.MORE)
+        team.bjtuss.bjtuselfservice.shared.feature.shell.AppSection.entries.forEach { section ->
+            if (team.bjtuss.bjtuselfservice.shared.feature.shell.shouldOpenNativeSectionRoute(section.name, true, tabs)) {
+                assertTrue(isNativeDetailRoute(section.name), "Rejected application entry: ${section.name}")
+            }
+        }
+        assertFalse(isNativeDetailRoute("HOME"))
+        assertFalse(isNativeDetailRoute("MORE"))
+    }
+    @Test
+    fun mailboxRootAndDetailsArePlatformNativeRoutes() {
+        assertTrue(isNativeDetailRoute("MAILBOX"))
+        assertTrue(isNativeDetailRoute("MAILBOX_DETAIL"))
+        assertTrue(isNativeDetailRoute("MAILBOX_COMPOSE"))
+        assertTrue(isNativeDetailRoute("PHYVLAB_DETAIL"))
+        assertTrue(isNativeDetailRoute("PHYSICS_LAB_SETTINGS"))
+        // Wave 6 独立播放页：漏掉白名单会导致 Android 原生页打开即关。
+        assertTrue(isNativeDetailRoute("PLAYBACK_PLAYER"))
+        assertFalse(isNativeDetailRoute("UNKNOWN_ROUTE"))
+    }
+}

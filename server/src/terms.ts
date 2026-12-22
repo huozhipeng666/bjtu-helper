@@ -115,7 +115,9 @@ export function normalizeSettings(settings: Settings): Settings {
        存量数据没有这个字段 → 读出 []，**无需任何迁移**；
        库里有脏值（手工改库、旧版本写坏）→ 在这里就被洗掉，不会传到前端
        变成「下拉里出现一个点了会 400 的选项」。 */
-    taskTypes: normalizeTaskTypeList(settings.taskTypes)
+    taskTypes: normalizeTaskTypeList(settings.taskTypes),
+    /* 老账号没有这个字段 → 稳定读出 true（折叠，与既有首页观感一致），不要留 undefined 让各读取点自己猜 */
+    examSprintCollapsed: settings.examSprintCollapsed !== false
   }
 }
 

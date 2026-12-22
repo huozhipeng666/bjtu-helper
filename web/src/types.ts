@@ -9,6 +9,17 @@ export type ThemeMode = 'light' | 'dark' | 'system'
 /** 实际渲染用的主题（system 已被解析掉） */
 export type ResolvedTheme = 'light' | 'dark'
 
+/**
+ * 主题皮肤（材质风格）。
+ *
+ * 与 ThemeMode **正交**，不是它的第四个值：
+ *  - ThemeMode 决定"深浅"（data-theme）；
+ *  - SkinMode  决定"材质"（data-skin）；
+ * iOS 主题本身也有浅色/深色两套外观，所以两者必须能自由组合（4 种）。
+ * 把 'ios' 塞进 ThemeMode 会导致用户切皮肤时丢掉原有的深浅偏好。
+ */
+export type SkinMode = 'default' | 'ios'
+
 export interface User {
   id: number;
   /** 登录账号（邮箱或学号），不直接展示 */
@@ -20,6 +31,11 @@ export interface User {
   avatar: string | null;
   /** 主题偏好 */
   theme: ThemeMode;
+  /**
+   * 主题皮肤（材质风格）。缺省 / 未返回时按 'default' 处理 —— 老账号、
+   * 旧缓存、以及还没跑迁移的库都不会因此报错。
+   */
+  skin?: SkinMode;
   /** 是否已看过新用户引导（0=未看，注册后首次登录会弹一次） */
   onboarded?: number;
   /** 自选主题色：色相数值字符串（0-359），null/未返回 = 默认青绿(166) */
@@ -212,6 +228,8 @@ export interface Settings {
   taskTypes?: string[];
   /** CITEL 作业自动同步为 DDL（缺省视为开启） */
   ddlAutoSyncCitel?: boolean;
+  /** 首页考试冲刺卡是否折叠；缺省 = 折叠 */
+  examSprintCollapsed?: boolean;
 }
 
 export type WeekType = 'all' | 'odd' | 'even';

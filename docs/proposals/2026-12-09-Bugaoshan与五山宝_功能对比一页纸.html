@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bugaoshan 与五山宝 · 功能对比一页纸</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23235f8c'/%3E%3Cpath d='M8 8h16v16H8z' stroke='white' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{
+  font-family:'PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+  background:#f3f6f9;color:#233441;font-size:14px;line-height:1.55;color-scheme:light;
+  --navy:#235f8c;--line:#d5dee5;--muted:#5d6f7e;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 10px}
+.sheet{max-width:1000px;margin:auto;background:#fff;border:1px solid var(--line);border-radius:6px;padding:26px 34px 30px}
+h1{font-size:24px;margin:0;color:var(--navy);letter-spacing:.01em}
+.sub{color:var(--muted);font-size:12.5px;margin:4px 0 18px}
+.ids{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.id{border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.id.a{background:#f2f8fc;border-left:3px solid #2f7fb5}
+.id.b{background:#f5f8f3;border-left:3px solid #6a8f45}
+.id h2{font-size:16px;margin:0 0 8px;color:#1d4e73}
+.id.b h2{color:#517229}
+.id dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12.5px}
+.id dt{color:var(--muted);white-space:nowrap}
+.id dd{margin:0;font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:middle}
+th{background:#eaf1f6;color:#2c4d63;font-weight:600;font-size:12.5px}
+th:first-child{width:30%}
+th:nth-child(2),th:nth-child(3){width:35%}
+tr.grp td{background:#f7f9fa;font-weight:600;color:#3c5668;font-size:12.5px;letter-spacing:.03em}
+tr:nth-child(even):not(.grp) td{background:#fcfdfe}
+.y{color:#1c6b45;font-weight:600}
+.n{color:#9aa7af}
+.p{color:#9a5b12}
+mark{background:#fff1cf;color:#7a4b06;padding:0 3px;border-radius:2px}
+.legend{font-size:12px;color:var(--muted);margin:8px 0 14px}
+.legend span{margin-right:14px}
+.takeaway{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.box{border:1px solid var(--line);border-radius:6px;padding:12px 14px;background:#fbfcfd}
+.box h3{font-size:14px;margin:0 0 6px;color:var(--navy)}
+.box p{margin:0}
+.insight{margin-top:14px;padding:12px 16px;background:#eef6fb;border-left:3px solid var(--navy);border-radius:0 6px 6px 0}
+.insight b{color:var(--navy)}
+.src{font-size:11.5px;color:var(--muted);margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+@media(max-width:760px){.ids,.takeaway{grid-template-columns:1fr}.sheet{padding:20px 16px}}
+@page{size:A4 portrait;margin:12mm}
+@media print{body{background:#fff;padding:0}.sheet{border:0;border-radius:0;max-width:none;padding:0}h1{font-size:19px}.sub{font-size:11px}table{font-size:11px}th,td{padding:3px 6px}.id,.box{padding:8px 10px}.id dl{font-size:11px}.takeaway,.insight{margin-top:10px}.src{font-size:10px}}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<h1>Bugaoshan 与五山宝 · 功能对比一页纸</h1>
+<div class="sub">面向 bjtu-helper（交大小助手）的产品对标 · 2026-12-09 · 资料来自双方公开推文 / 应用商店条目 / 第三方收录</div>
+
+<div class="ids">
+  <div class="id a">
+    <h2>五山宝</h2>
+    <dl>
+      <dt>学校</dt><dd>华南农业大学 · 五山校区</dd>
+      <dt>主体</dt><dd>个人开发者</dd>
+      <dt>形态</dt><dd>公众号 + 微信小程序（2026-10 发布）</dd>
+      <dt>账号</dt><dd>对接教务系统，区分教务 / 门户两种密码</dd>
+    </dl>
+  </div>
+  <div class="id b">
+    <h2>Bugaoshan（不告山）</h2>
+    <dl>
+      <dt>学校</dt><dd>四川大学</dd>
+      <dt>主体</dt><dd>开源社区 The-Brotherhood-of-SCU</dd>
+      <dt>形态</dt><dd>Flutter App（Android / iOS）· v2.6.0</dd>
+      <dt>许可</dt><dd>AGPL-3.0；无追踪、无 Firebase/GMS，数据直连校方服务</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="legend">
+  <span><b class="y">●</b> 双方均有</span>
+  <span><b style="color:#2f7fb5">●</b> 仅五山宝</span>
+  <span><b style="color:#6a8f45">●</b> 仅 Bugaoshan</span>
+  <span><b class="n">●</b> 双方均未见</span>
+</div>
+
+<table>
+<tr><th>能力维度</th><th>五山宝</th><th>Bugaoshan</th></tr>
+
+<tr class="grp"><td colspan="3">课表与协作</td></tr>
+<tr><td>课表查询与周次切换</td><td class="y">● 今日/本周、深色模式、紧凑视图</td><td class="y">● 教务导入、历史课表</td></tr>
+<tr><td>桌面小组件</td><td class="n">—</td><td class="p">● <mark>有</mark></td></tr>
+<tr><td>蹭课 / 自定义课程</td><td class="p">● <mark>有，不回写教务</mark></td><td class="n">—</td></tr>
+<tr><td>情侣课表 / 双人倒计时</td><td class="p">● 含隐私模式、共同计划</td><td class="n">—</td></tr>
+<tr><td>空闲课表（多人协作）</td><td class="p">● 群组密钥、只共享忙闲、导出 Excel</td><td class="n">—</td></tr>
+<tr><td>课表分享图 / 日历导出</td><td class="y">● 分享图 + 订阅 URL</td><td class="p">● 考试 .ics</td></tr>
+
+<tr class="grp"><td colspan="3">教务与学业</td></tr>
+<tr><td>成绩查询</td><td class="y">● 历年成绩</td><td class="y">● 成绩 + 通过率分析</td></tr>
+<tr><td>排名 / 推免参考</td><td class="p">● <mark>专业排名、绩点、推免统计</mark></td><td class="p">● 方案得分 / 计划完成度</td></tr>
+<tr><td>考试安排</td><td class="y">● 座位号、倒计时、壁纸、复习待办</td><td class="y">● 时间与安排</td></tr>
+<tr><td>空教室 / 自习室</td><td class="y">● 两者独立</td><td class="p">● 仅空教室</td></tr>
+<tr><td>校历</td><td class="y">●</td><td class="y">●</td></tr>
+<tr><td>体测</td><td class="p">● 体测计算器</td><td class="p">● 体测成绩记录</td></tr>
+<tr><td>培养方案查询</td><td class="n">—</td><td class="p">● 按年级 / 学院</td></tr>
+<tr><td>第二课堂 / 志愿平台</td><td class="n">—</td><td class="p">● 浏览、报名</td></tr>
+<tr><td>公告栏</td><td class="n">—</td><td class="p">● 教务处 / 学工部等</td></tr>
+
+<tr class="grp"><td colspan="3">校园生活</td></tr>
+<tr><td>余额查询</td><td class="n">—</td><td class="p">● <mark>校园卡/网费/水电/空调 + 历史趋势</mark></td></tr>
+<tr><td>校园网设备管理</td><td class="n">—</td><td class="p">● 在线设备查看与管理</td></tr>
+<tr><td>食堂评价（B饭）</td><td class="p">● 商家 / 菜品评价</td><td class="n">—</td></tr>
+<tr><td>图书馆打印扫码</td><td class="n">—</td><td class="p">● 校园卡终端确认（2026-11 新增）</td></tr>
+<tr><td>房间预约</td><td class="n">—</td><td class="p">● 研究生，部分需审批</td></tr>
+
+<tr class="grp"><td colspan="3">效率与个性化</td></tr>
+<tr><td>课程 / 教师评价（B课）</td><td class="p">● <mark>点名、考试形式、成绩、作业</mark></td><td class="n">—</td></tr>
+<tr><td>题库 / 易错题诊断</td><td class="p">● 全校易错题、薄弱章节快测</td><td class="n">—</td></tr>
+<tr><td>专注计时 / 日常打卡 / 倒计时</td><td class="p">● 番茄钟、防息屏、一键记录</td><td class="n">—</td></tr>
+<tr><td>外观自定义</td><td class="y">● 10 种风格、背景/圆角可调</td><td class="y">● 主题/课表样式/字体/图标/动画时长</td></tr>
+</table>
+
+<div class="takeaway">
+  <div class="box">
+    <h3>五山宝的差异化：把课表做成社交与效率入口</h3>
+    <p>围绕同一张课表向外延伸——情侣课表、空闲课表、蹭课、课程评价、题库、专注计时。用户停留时间长，但功能高度依赖学生自发 UGC 与社交关系，治理成本高。</p>
+  </div>
+  <div class="box">
+    <h3>Bugaoshan 的差异化：把 App 做成校园服务总入口</h3>
+    <p>横向聚合教务、生活、网络、公告、志愿、打印、预约等官方服务，并把余额做成历史趋势。功能广但无社交属性；开源 + 无追踪是明确的信任卖点。</p>
+  </div>
+</div>
+
+<div class="insight">
+  <b>对你的启示：</b>五山宝的社交协作方向（情侣课表 / 空闲课表 / 课程评价）你已经做了且更严谨，不必再投入；
+  Bugaoshan 有三点可补 —— <b>①桌面小组件</b>（原生壳可做，网页做不到）、<b>②多来源余额 + 历史趋势</b>（取决于学校接口是否可得）、
+  <b>③把「无追踪、自托管、源码可审」写进官网关于页</b>（你的 MIT 纯源码 + 单端口部署天然成立，零成本建立信任）。
+</div>
+
+<div class="src">口径说明：五山宝信息来自其官方公众号推文（2023-11 至 2026-12）及微信雷达收录；Bugaoshan 来自 AndroidHIT 应用条目（v2.6.0，2026-11-20）。两者均无官方技术文档，功能可能已变更；未实际登录体验。与你项目现状的核对见《2026-12-09-五山宝对标分析报告》。</div>
+
+</div>
+</body>
+</html>

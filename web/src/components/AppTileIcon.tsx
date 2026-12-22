@@ -212,7 +212,9 @@ const APP_ICONS: Record<string, (p: IconProps) => JSX.Element> = {
   /* 空闲课表 / 情侣课表：直接复用导航语义的图标（人 / 心），不新造。
      这两个功能本来就是"两个人或一群人对着课表看时间"，人像与心形是最短的表意路径。 */
   freeschedule: IconUsers,
-  couple: IconHeart
+  couple: IconHeart,
+  /* 专注计时：复用时钟图标（计时器语义），不新造 SVG */
+  focus: IconAppCalendar
 }
 
 /** 按注册表的 `icon` 键取图标；未知键回退到二维码图标（不会渲染成空白） */

@@ -13,6 +13,7 @@ import AppShell from './AppShell'
 import AppState from './AppState'
 import MisLoginForm, { type MisLoginCredential } from './MisLoginForm'
 import { AppEntryHostProps } from './types'
+import { startFocusFrom } from '../../lib/focusTimer'
 import {
   getClassroomOccupancy, listOccupancyBuildings, misLogin,
   type OccupancyBuilding, type OccupancyKind, type OccupancyRoom, type OccupancySemesterOption
@@ -390,6 +391,18 @@ export default function OccupancyApp({ onBack }: AppEntryHostProps) {
                     <span className="occ-bar-fill" style={{ width: `${Math.round((busy / 49) * 100)}%` }} />
                   </span>
                 </button>
+                {openRoom === r.room && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm occ-focus"
+                    onClick={() =>
+                      startFocusFrom({ sourceType: 'classroom', sourceId: r.room, label: `${r.room} 自习` })
+                    }
+                    title="打开专注计时，以这间教室为标题"
+                  >
+                    在这间教室专注
+                  </button>
+                )}
               </li>
             )
           })}

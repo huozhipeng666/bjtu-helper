@@ -9,6 +9,13 @@ interface ExamSprintCardProps {
   now: Date
   /** 前往考务管理入口（DDL 页的「一键添加考试信息」）；不传则不显示该按钮 */
   onManageExams?: () => void
+  /** 折叠态由外部 settings 控制，切换时由调用方写回；老账号读到 undefined 时传 false */
+  collapsed: boolean
+  onToggleCollapsed: (next: boolean) => void
+  /** 生成壁纸（当前选中的考试）；不传则不显示入口 */
+  onWallpaper?: (exam: Exam) => void
+  /** 当前考试已安排的复习任务数；不传则不显示复习计数 */
+  reviewCount?: (examId: number) => number
 }
 
 /** 倒计时档位 → 颜色。'soon'(<1h) 与 'ongoing' 都用告警色，让临场感更强 */
@@ -19,9 +26,15 @@ const COUNTDOWN_COLOR: Record<ReturnType<typeof countdownOf>['level'], string> =
   later: 'var(--accent)'
 }
 
-export default function ExamSprintCard({ exams, now, onManageExams }: ExamSprintCardProps) {
-  /* 主界面上默认折叠：只留一行标题 + 剩余门数，详情让用户主动展开看，不挤占首页 */
-  const [collapsed, setCollapsed] = useState(true)
+export default function ExamSprintCard({
+  exams,
+  now,
+  onManageExams,
+  collapsed,
+  onToggleCollapsed,
+  onWallpaper,
+  reviewCount
+}: ExamSprintCardProps) {
   const [activeIdx, setActiveIdx] = useState(0)
 
   // 时间窗口、排序、过期过滤全部收敛在纯函数里（见 lib/examWindow.ts），这里只负责渲染
@@ -87,7 +100,7 @@ export default function ExamSprintCard({ exams, now, onManageExams }: ExamSprint
           <button
             className="btn btn-ghost btn-sm"
             style={{ fontSize: 12, padding: '2px 6px' }}
-            onClick={() => setCollapsed((v) => !v)}
+            onClick={() => onToggleCollapsed(!collapsed)}
           >
             {collapsed ? '展开 ▼' : '收起 ▲'}
           </button>
@@ -183,6 +196,27 @@ export default function ExamSprintCard({ exams, now, onManageExams }: ExamSprint
             <span>☑ 2B铅笔与黑色签字笔</span>
             {exam.note?.includes('计算器') && <span>☑ 科学计算器</span>}
           </div>
+
+          {/* 复习进度与壁纸入口 */}
+          {(reviewCount || onWallpaper) && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+              {reviewCount && (
+                <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+                  距开考 {Math.max(0, Math.floor(currentItem.diffMs / 86400000))} 天 · 已安排 {reviewCount(exam.id)} 项复习
+                </span>
+              )}
+              {onWallpaper && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: 12, padding: '2px 6px' }}
+                  onClick={() => onWallpaper(exam)}
+                >
+                  生成壁纸
+                </button>
+              )}
+            </div>
+          )}
 
           {/* 多门考试切换导航 */}
           {upcomingExams.length > 1 && (

@@ -50,7 +50,7 @@ const MUTED_INK = '#8b96a5'
 const FONT = '-apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif'
 
 /** 圆角矩形（roundRect 在旧 WebView 上不一定有，自己画一份保证兼容） */
-function roundRect(
+export function roundRect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -73,7 +73,7 @@ function roundRect(
 }
 
 /** 按宽度折行，超出 maxLines 时最后一行加省略号 */
-function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
   const chars = [...text]
   const lines: string[] = []
   let cur = ''

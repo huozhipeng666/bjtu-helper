@@ -14,12 +14,23 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Exam } from '../../types'
-import { getExams, examToTask } from '../../api'
+import {
+  getExams,
+  examToTask,
+  getSettings,
+  updateSettings,
+  getExamReviewSummary,
+  createExamReviewPlan
+} from '../../api'
 import { useAbortController, isAbortError } from '../../lib/useAbortController'
 import { IconRefresh } from '../../icons'
 import { examWindow } from '../../lib/examWindow'
 import { examToEvents, buildCalendar } from '../../lib/icsExport'
+import { buildExamWallpaper, dataUrlToBlob } from '../../lib/examWallpaper'
+import { saveOrShareImage } from '../../lib/shareImage'
 import { saveText } from '../../lib/markdownExport'
+import ExamSprintCard from '../ExamSprintCard'
+import ShareImagePreview from '../ShareImagePreview'
 import AppShell from './AppShell'
 import AppState from './AppState'
 import type { AppEntryHostProps } from './types'
@@ -86,6 +97,15 @@ export default function ExamsApp({ onBack, onToast, refreshKey }: AppEntryHostPr
   const [loading, setLoading] = useState(true)
   const [hidePast, setHidePast] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
+  /** 冲刺卡折叠态来自个人设置；读不到时保持默认折叠，写失败时回滚 */
+  const [sprintCollapsed, setSprintCollapsed] = useState(true)
+  /** 当前预览的壁纸：记住 showSeat，保存时重新绘制同一张图 */
+  const [wallpaper, setWallpaper] = useState<{ examId: number; src: string; showSeat: boolean } | null>(null)
+  /** 每场考试已安排的复习任务数（服务端按 examId 聚合，键是 id 的字符串形式） */
+  const [reviewCounts, setReviewCounts] = useState<Record<string, number>>({})
+  /** 正在选择提前天数的考试 id；null 表示没有展开 */
+  const [reviewPicker, setReviewPicker] = useState<number | null>(null)
+  const [reviewOffsets, setReviewOffsets] = useState<number[]>([7, 3, 1])
   const begin = useAbortController()
 
   const load = useCallback(
@@ -93,9 +113,15 @@ export default function ExamsApp({ onBack, onToast, refreshKey }: AppEntryHostPr
       if (!silent) setLoading(true)
       const ac = begin()
       try {
-        const list = await getExams(ac.signal)
+        const [list, summary] = await Promise.all([
+          getExams(ac.signal),
+          getExamReviewSummary(ac.signal)
+        ])
         if (ac.signal.aborted) return
         setExams(list)
+        /* 计数用服务端按 examId 聚合的真实值：早期版本靠「标题前缀 + 课程名」
+           近似，同名考试会互相串数、用户改过标题就漏计。 */
+        setReviewCounts(summary.counts)
       } catch (e) {
         if (ac.signal.aborted || isAbortError(e)) return
         if (!silent) onToast(e instanceof Error ? e.message : '加载考试安排失败')
@@ -110,6 +136,81 @@ export default function ExamsApp({ onBack, onToast, refreshKey }: AppEntryHostPr
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshKey])
+
+  /* 折叠态单独读：它不随考试列表刷新而变，也不该被 load 的 abort 波及 */
+  useEffect(() => {
+    const ac = begin()
+    getSettings(ac.signal)
+      .then((s) => {
+        if (!ac.signal.aborted) setSprintCollapsed(s.examSprintCollapsed !== false)
+      })
+      .catch(() => {
+        /* 读不到就保持默认折叠，不为一条偏好打扰用户 */
+      })
+    return () => ac.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** 切换折叠态：先本地生效，写回失败再回滚 */
+  const toggleSprint = useCallback(
+    (next: boolean) => {
+      setSprintCollapsed(next)
+      updateSettings({ examSprintCollapsed: next }).catch((err) => {
+        setSprintCollapsed(!next)
+        onToast(err instanceof Error ? err.message : '保存展开状态失败')
+      })
+    },
+    [onToast]
+  )
+
+  /** 生成壁纸：座位号默认关闭，有座位号时必须显式确认才放进图里 */
+  const openWallpaper = (e: Exam) => {
+    const showSeat = e.seat
+      ? window.confirm('壁纸会包含座位号——这是可以定位到个人的信息。\n确定 = 显示座位号；取消 = 不显示（推荐）。')
+      : false
+    const src = buildExamWallpaper(exams, new Date(), { showSeat, examId: e.id })
+    if (!src) {
+      onToast('当前环境不支持生成图片')
+      return
+    }
+    setWallpaper({ examId: e.id, src, showSeat })
+  }
+
+  /** 生成复习计划：幂等，重复点击只更新截止日 */
+  const generateReview = async (e: Exam) => {
+    setBusy(`review-${e.id}`)
+    try {
+      const r = await createExamReviewPlan(e.id, reviewOffsets)
+      setReviewCounts((prev) => ({ ...prev, [String(e.id)]: r.tasks.length }))
+      setReviewPicker(null)
+      onToast(r.created > 0 ? `已生成 ${r.created} 项复习任务` : `复习计划已是最新（复用 ${r.reused} 项）`)
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : '生成复习计划失败')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  /** 切换某个提前天数的勾选 */
+  const toggleOffset = (n: number) => {
+    setReviewOffsets((prev) => (prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n].sort((a, b) => a - b)))
+  }
+
+  /** 保存壁纸：走系统分享/原生桥，与课表分享图同一条路径 */
+  const saveWallpaper = async () => {
+    if (!wallpaper) return
+    setBusy('wallpaper')
+    try {
+      /* 直接复用预览时的 dataURL：重新绘制会因时间推进/列表刷新而产出另一张图 */
+      const blob = dataUrlToBlob(wallpaper.src)
+      const r = await saveOrShareImage(blob, '考试壁纸.png')
+      onToast(r === 'cancelled' ? '已取消分享' : r === 'failed' ? '保存失败' : '已保存壁纸')
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : '保存失败')
+    } finally {
+      setBusy(null)
+    }
+  }
 
   /** 按紧迫度分组，组内按日期+时间升序 */
   const groups = useMemo(() => {
@@ -227,7 +328,48 @@ export default function ExamsApp({ onBack, onToast, refreshKey }: AppEntryHostPr
               </button>
             )
           })()}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => openWallpaper(e)}
+          >
+            生成壁纸
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={busy === `review-${e.id}`}
+            onClick={() => setReviewPicker((v) => (v === e.id ? null : e.id))}
+          >
+            {busy === `review-${e.id}` ? '生成中…' : `复习计划${reviewCounts[e.id] ? ` (${reviewCounts[e.id]})` : ''}`}
+          </button>
         </div>
+        {reviewPicker === e.id && (
+          <div className="exam-acts" style={{ marginTop: 8, gap: 6 }}>
+            <span style={{ fontSize: 12, color: 'var(--text-2)' }}>提前天数：</span>
+            {[7, 3, 1, 14, 30].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={`chip${reviewOffsets.includes(n) ? ' active' : ''}`}
+                style={{ fontSize: 12, padding: '2px 9px', cursor: 'pointer' }}
+                aria-pressed={reviewOffsets.includes(n)}
+                onClick={() => toggleOffset(n)}
+              >
+                {n} 天
+              </button>
+            ))}
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              style={{ fontSize: 12 }}
+              disabled={reviewOffsets.length === 0 || busy === `review-${e.id}`}
+              onClick={() => void generateReview(e)}
+            >
+              生成
+            </button>
+          </div>
+        )}
       </div>
     )
   }
@@ -258,6 +400,14 @@ export default function ExamsApp({ onBack, onToast, refreshKey }: AppEntryHostPr
         />
       ) : (
         <>
+          <ExamSprintCard
+            exams={exams}
+            now={new Date()}
+            collapsed={sprintCollapsed}
+            onToggleCollapsed={toggleSprint}
+            onWallpaper={openWallpaper}
+            reviewCount={(id) => reviewCounts[id] ?? 0}
+          />
           <div className="exam-toolbar">
             <label className="hw-check">
               <input
@@ -299,6 +449,12 @@ export default function ExamsApp({ onBack, onToast, refreshKey }: AppEntryHostPr
           )}
         </>
       )}
+      <ShareImagePreview
+        open={wallpaper !== null}
+        src={wallpaper?.src ?? ''}
+        onClose={() => setWallpaper(null)}
+        onSave={saveWallpaper}
+      />
     </AppShell>
   )
 }

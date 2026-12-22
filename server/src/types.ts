@@ -5,6 +5,13 @@ export type UserRole = 'user' | 'admin'
 /** 界面主题：浅色 / 深色 / 跟随系统 */
 export type ThemeMode = 'light' | 'dark' | 'system'
 
+/**
+ * 主题皮肤（材质风格）：默认扁平 / iOS 液态玻璃。
+ * 与 ThemeMode 正交 —— iOS 皮肤同样有浅色与深色两套外观，
+ * 两者组合出 4 种渲染结果，不能合并成一个枚举。
+ */
+export type SkinMode = 'default' | 'ios'
+
 export interface User {
   id: number
   /** 登录账号（邮箱或学号），唯一 */
@@ -16,6 +23,8 @@ export interface User {
   avatar: string | null
   /** 主题偏好，默认深色 */
   theme: ThemeMode
+  /** 主题皮肤（材质风格），默认 'default' */
+  skin: SkinMode
   /** 新用户引导是否已看过：0=未看过（前端应弹一次功能说明），1=已看过 */
   onboarded: number
   /** 自选主题色：色相数值字符串（0-359），null = 默认青绿(166) */
@@ -156,6 +165,11 @@ export interface Settings {
    * 点「取消导入」时会由服务端写成 false，防止刚删完又被下一次刷新导回来。
    */
   ddlAutoSyncCitel?: boolean
+  /**
+   * 首页考试冲刺卡是否处于折叠态。
+   * 不存在 = 折叠（与既有首页观感一致）；只在用户主动展开/收起时写入。
+   */
+  examSprintCollapsed?: boolean
 }
 
 export type WeekType = 'all' | 'odd' | 'even'

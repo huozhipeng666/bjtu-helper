@@ -232,6 +232,8 @@ export function createExam(userId: number, input: ExamInput): Exam {
 }
 
 export function deleteExam(userId: number, id: number): void {
+  /* 复习任务是独立任务，exams 删除不会级联 tasks；不清理就留下孤儿 DDL */
+  cleanupExamReviews(userId, id)
   db.prepare(`DELETE FROM exams WHERE id = ? AND user_id = ?`).run(id, userId)
 }
 
@@ -306,6 +308,130 @@ export function examToTask(userId: number, examId: number): { taskId: number; cr
   return { taskId, created: true }
 }
 
+/* ---------------- 复习计划（第一批·功能 B） ----------------
+ *
+ * 与 exams.task_id 的关系：那是「考试当天 DDL」，复习任务是考前 N 天的另一类任务，
+ * 二者互不干涉。幂等靠 ddl_import_links 的 (user_id, source, source_key) 唯一键：
+ * source 固定 'examreview'，source_key = examreview:<examId>:D-<n>。
+ */
+
+const REVIEW_SOURCE = 'examreview'
+/** 生成时写入的固定备注；用来判断用户是否改过这条任务 */
+const REVIEW_NOTES_RE = /^考前 \d+ 天复习 · 由考试计划生成$/
+
+function reviewSourceKey(examId: number, offset: number): string {
+  return `examreview:${examId}:D-${offset}`
+}
+
+function reviewLinksOf(userId: number, examId: number): { taskId: number }[] {
+  return db
+    .prepare(
+      `SELECT task_id AS taskId FROM ddl_import_links
+       WHERE user_id = ? AND source = ? AND source_key LIKE ?`
+    )
+    .all(userId, REVIEW_SOURCE, `examreview:${examId}:D-%`) as { taskId: number }[]
+}
+
+/** 删除考试时显式清理复习任务：exams 删除不会级联 tasks，留着就是孤儿 DDL */
+export function cleanupExamReviews(userId: number, examId: number): void {
+  for (const l of reviewLinksOf(userId, examId)) {
+    db.prepare(`DELETE FROM tasks WHERE id = ? AND user_id = ?`).run(l.taskId, userId)
+  }
+}
+
+/**
+ * 幂等生成复习任务。已存在只改 due_date（教务改期要跟着走），
+ * 状态/优先级/备注是用户的，一概不动。
+ * 调用方负责包 tx()；本函数不再开事务（tx 不可嵌套）。
+ */
+export function applyExamReviewPlan(
+  userId: number,
+  examId: number,
+  offsets: number[]
+): { created: number; reused: number; tasks: Task[] } {
+  const exam = getExam(userId, examId)
+  if (!exam) throw new HttpError(404, '考试不存在')
+
+  let created = 0
+  let reused = 0
+
+  const links = db
+    .prepare(`SELECT source_key AS sourceKey, task_id AS taskId FROM ddl_import_links WHERE user_id = ? AND source = ?`)
+    .all(userId, REVIEW_SOURCE) as { sourceKey: string; taskId: number }[]
+
+  const prefix = `examreview:${examId}:D-`
+  const wanted = new Set(offsets.map((o) => reviewSourceKey(examId, o)))
+
+  /* 用户取消的档位：任务没被改过就整条删（连 link 一起 CASCADE）；
+     被用户改过就只删 link、保留任务——不能因为取消自动生成就丢用户内容。 */
+  for (const l of links) {
+    if (!l.sourceKey.startsWith(prefix) || wanted.has(l.sourceKey)) continue
+    const t = getTask(userId, l.taskId)
+    const untouched = t && t.status === 'pending' && REVIEW_NOTES_RE.test(t.notes || '')
+    if (untouched) {
+      db.prepare(`DELETE FROM tasks WHERE id = ? AND user_id = ?`).run(l.taskId, userId)
+    } else {
+      db
+        .prepare(`DELETE FROM ddl_import_links WHERE user_id = ? AND source = ? AND source_key = ?`)
+        .run(userId, REVIEW_SOURCE, l.sourceKey)
+    }
+  }
+
+  for (const offset of offsets) {
+    const key = reviewSourceKey(examId, offset)
+    const dueDate = toISODate(addDays(parseISODate(exam.examDate), -offset))
+    const existing = links.find((l) => l.sourceKey === key)
+    const t = existing ? getTask(userId, existing.taskId) : null
+    if (t) {
+      db.prepare(`UPDATE tasks SET due_date = ? WHERE id = ? AND user_id = ?`).run(dueDate, t.id, userId)
+      reused++
+      continue
+    }
+    const info = db
+      .prepare(
+        `INSERT INTO tasks (user_id, title, course_id, type, due_date, due_time, priority, status, notes)
+         VALUES (?, ?, NULL, '复习', ?, '', 'medium', 'pending', ?)`
+      )
+      .run(userId, `${exam.courseName} · 考前${offset}天复习`, dueDate, `考前 ${offset} 天复习 · 由考试计划生成`)
+    db
+      .prepare(
+        `INSERT INTO ddl_import_links (user_id, source, source_key, task_id) VALUES (?, ?, ?, ?)
+         ON CONFLICT(user_id, source, source_key) DO UPDATE SET task_id = excluded.task_id, updated_at = datetime('now')`
+      )
+      .run(userId, REVIEW_SOURCE, key, Number(info.lastInsertRowid))
+    created++
+  }
+
+  const tasks = reviewLinksOf(userId, examId)
+    .map((l) => getTask(userId, l.taskId))
+    .filter((t): t is Task => t !== null)
+  return { created, reused, tasks }
+}
+
+/**
+ * 每场考试已生成的复习任务数（考试页列表与冲刺卡展示用）。
+ *
+ * 为什么不塞进 listExams 的 Exam 结构：Exam 是多处消费的通用结构，
+ * 为一个纯展示的计数扩字段会波及所有调用点（含小程序契约）。
+ * 这里一次查询只返回 id → 数量。
+ *
+ * 计数口径就是 ddl_import_links：task_id 带 ON DELETE CASCADE，
+ * 用户在 DDL 页删掉某条复习任务后 link 自动消失，计数不会虚高。
+ */
+export function reviewCountsByExam(userId: number): Record<number, number> {
+  const rows = db
+    .prepare(`SELECT source_key AS sourceKey FROM ddl_import_links WHERE user_id = ? AND source = ?`)
+    .all(userId, REVIEW_SOURCE) as { sourceKey: string }[]
+  const out: Record<number, number> = {}
+  for (const r of rows) {
+    const m = /^examreview:(\d+):D-\d+$/.exec(r.sourceKey)
+    if (!m) continue
+    const id = Number(m[1])
+    out[id] = (out[id] ?? 0) + 1
+  }
+  return out
+}
+
 /**
  * 教务来源的考试整表替换（事务：先删后插），**保留用户手动添加的考试**。
  * createDdl = true 时为每场考试自动生成/复用一条 DDL，实现「抓完自动设置 DDL」。
@@ -358,9 +484,30 @@ export function replaceExams(
       prevTasks.set(`${p.course_name}|${p.exam_date}|${p.start_time}`, p.task_id)
     }
 
+    /* 复习任务的 source_key 里嵌着旧 examId，整表替换后 id 全变。不迁移的话
+       映射就指向一个不存在的考试，教务改期再也不会更新复习截止日。
+       按课名分组记下旧映射（课名在改期时不变），插完按日期最接近的同名考试回填。 */
+    const prevReviewsByCourse = new Map<string, { offset: number; taskId: number; oldDate: string }[]>()
+    const revLinks = db
+      .prepare(`SELECT source_key AS sourceKey, task_id AS taskId FROM ddl_import_links WHERE user_id = ? AND source = ?`)
+      .all(userId, REVIEW_SOURCE) as { sourceKey: string; taskId: number }[]
+    for (const l of revLinks) {
+      const m = /^examreview:(\d+):D-(\d+)$/.exec(l.sourceKey)
+      if (!m) continue
+      const old = getExam(userId, Number(m[1]))
+      if (!old || old.source !== 'mis') continue
+      const arr = prevReviewsByCourse.get(old.courseName) ?? []
+      arr.push({ offset: Number(m[2]), taskId: l.taskId, oldDate: old.examDate })
+      prevReviewsByCourse.set(old.courseName, arr)
+    }
+
     db.prepare(`DELETE FROM exams WHERE user_id = ? AND source = 'mis'`).run(userId)
+    const newByCourse = new Map<string, Exam[]>()
     for (const r of rows) {
       const exam = createExam(userId, { ...r, source: r.source ?? 'mis' })
+      const sameCourse = newByCourse.get(exam.courseName) ?? []
+      sameCourse.push(exam)
+      newByCourse.set(exam.courseName, sameCourse)
       const prevTaskId = prevTasks.get(`${exam.courseName}|${exam.examDate}|${exam.startTime}`)
       /* 只在任务仍然存在时回填：任务可能已被用户删除，此时留 NULL 让 examToTask
          按需重建，而不是把外键指向一个不存在的 id。 */
@@ -371,6 +518,34 @@ export function replaceExams(
         if (alive) {
           db.prepare(`UPDATE exams SET task_id = ? WHERE id = ? AND user_id = ?`).run(prevTaskId, exam.id, userId)
         }
+      }
+    }
+    /* 迁移复习映射：按课名找到新考试，优先取日期最接近旧日期的那一场（改期时课名不变、日期变） */
+    for (const [course, revs] of prevReviewsByCourse) {
+      const candidates = newByCourse.get(course) ?? []
+      for (const rev of revs) {
+        let target: Exam | null = null
+        let bestDist = Infinity
+        for (const c of candidates) {
+          const dist = Math.abs(parseISODate(c.examDate).getTime() - parseISODate(rev.oldDate).getTime())
+          if (dist < bestDist) {
+            bestDist = dist
+            target = c
+          }
+        }
+        if (!target) {
+          // 考试已取消：复习任务不该留在 DDL 里
+          db.prepare(`DELETE FROM tasks WHERE id = ? AND user_id = ?`).run(rev.taskId, userId)
+          continue
+        }
+        db
+          .prepare(
+            `UPDATE ddl_import_links SET source_key = ?, updated_at = datetime('now')
+             WHERE user_id = ? AND source = ? AND task_id = ?`
+          )
+          .run(reviewSourceKey(target.id, rev.offset), userId, REVIEW_SOURCE, rev.taskId)
+        const due = toISODate(addDays(parseISODate(target.examDate), -rev.offset))
+        db.prepare(`UPDATE tasks SET due_date = ? WHERE id = ? AND user_id = ?`).run(due, rev.taskId, userId)
       }
     }
     if (opts.createDdl) {

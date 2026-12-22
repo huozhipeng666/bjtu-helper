@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>「五山宝」校园小程序对标分析报告 · bjtu-helper</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23235f8c'/%3E%3Cpath d='M8 8h16v16H8z' stroke='white' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{
+  font-family:'PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+  background:#f3f6f9;color:#273643;font-size:16px;line-height:1.75;color-scheme:light;
+  --navy:#235f8c;--ink:#273643;--muted:#5b6d7c;--line:#d7e0e7;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 12px}
+main{max-width:1080px;margin:auto;padding:36px 44px 64px;background:#fff;border:1px solid var(--line);border-radius:8px}
+h1{font-size:32px;line-height:1.35;margin:0 0 6px;color:var(--navy)}
+h2{font-size:23px;margin:40px 0 12px;padding-bottom:9px;border-bottom:1px solid var(--line);color:var(--navy)}
+h3{font-size:19px;margin:26px 0 8px}
+p,li{overflow-wrap:anywhere}
+a{color:var(--navy);text-underline-offset:3px}
+.meta{color:var(--muted);font-size:14px;margin-bottom:26px}
+.meta span{margin-right:18px}
+.notice{border-left:4px solid #b8860b;background:#fff9e9;padding:14px 18px;margin:20px 0;border-radius:0 6px 6px 0}
+.notice strong{color:#8a5d00}
+.key{border:1px solid #b9d3e6;background:#eef6fb;border-radius:8px;padding:20px 24px;margin:24px 0}
+.key .lead{font-size:19px;font-weight:600;color:var(--navy);margin-bottom:10px}
+.key ol{margin:10px 0 0;padding-left:22px}
+.key li{margin:7px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:15px}
+th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+th{background:#eef3f7;font-weight:600;color:#2d4b62}
+tr:nth-child(even) td{background:#fafcfd}
+.tag{display:inline-block;padding:1px 7px;border-radius:3px;font-size:13px;white-space:nowrap;border:1px solid}
+.t-lead{color:#1c6b45;background:#eaf7ef;border-color:#b8dfc8}
+.t-same{color:#235f8c;background:#eef5fb;border-color:#bcd5e6}
+.t-gap{color:#9a5b12;background:#fff5e6;border-color:#e8cfa4}
+.t-warn{color:#9c3d34;background:#fdf0ee;border-color:#e5b9b2}
+.t-obs{color:#5c6470;background:#f2f4f6;border-color:#ccd4db}
+.card{border:1px solid var(--line);border-radius:8px;padding:18px 22px;margin:18px 0;background:#fcfdfe}
+.card.p0{border-left:4px solid #c07a17}
+.card.p1{border-left:4px solid var(--navy)}
+.card h3{margin-top:0}
+.card .why{color:#3e5564}
+.sub{font-size:14px;color:var(--muted);font-weight:600;letter-spacing:.02em;margin-top:14px}
+ul.tight{margin:6px 0;padding-left:22px}
+ul.tight li{margin:4px 0}
+.risk{background:#fdf6f4;border:1px solid #edd8d2;border-radius:6px;padding:10px 14px;margin-top:12px;font-size:15px}
+.risk b{color:#9c3d34}
+.footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+@media(max-width:760px){main{padding:24px 18px 48px}body{padding:10px 6px}table{font-size:14px}th,td{padding:7px 8px}}
+@media print{body{background:#fff;padding:0}main{border:0;border-radius:0;max-width:none;padding:0}h2{page-break-after:avoid}.card{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+
+<h1>「五山宝」校园小程序对标分析报告</h1>
+<div class="meta">
+  <span>面向项目：bjtu-helper（交大小助手）</span>
+  <span>调研日期：2026-12-09</span>
+  <span>性质：竞品对标 / 产品与工程借鉴评估</span>
+</div>
+
+<div class="notice">
+  <strong>对象辨认声明。</strong>你提出的是「五宝山」。经十余组关键词检索，没有找到叫「五宝山」的校园类小程序；命中的同名条目都是山景区或自然保护地。检索命中的是 <b>「五山宝」</b>——华南农业大学五山校区的校园工具公众号与微信小程序，功能与你的项目高度同构。本报告以它为对象；若你指的是另一产品，请告知学校或主体，我会重做。
+</div>
+
+<div class="key">
+  <div class="lead">一句话结论</div>
+  <p style="margin:0">五山宝值得参考的是<b>产品化的巧思</b>，不是功能清单。功能广度上你已经追平甚至超出；工程严谨度上你已经领先。真正值得动手的只有 <b>3 项</b>，其余建议观察或不做。</p>
+  <ol>
+    <li><b>已领先 4 处</b>：课程与老师评价、日历同步、空闲/情侣课表、登录凭证区分——你的实现都比公开资料里五山宝的做法更严谨，不能反向退化。</li>
+    <li><b>真正值得抄 3 处</b>：蹭课与评价闭环、考试数据多形态再加工、专注计时。共同点是低成本、高感知、复用现有模块。</li>
+    <li><b>观察 4 处</b>：题库、食堂评价、专业排名、日常打卡——难点在冷启动或治理，不在技术。</li>
+    <li><b>不建议照搬 2 处</b>：把 webcal 订阅 URL 当主通道（你已论证过它不可靠）、泛 UGC 社区（你已下架论坛，结构化评价是正确方向）。</li>
+  </ol>
+</div>
+
+<h2>1. 调研对象档案</h2>
+<table>
+  <tr><th style="width:20%">项</th><th>内容</th></tr>
+  <tr><td>产品身份</td><td>五山宝（另有「五山宝学习助手」微信小程序条目），个人开发者运营</td></tr>
+  <tr><td>服务对象</td><td>华南农业大学五山校区本科生与研究生（公开推文明确「支持本科和研究生」）</td></tr>
+  <tr><td>形态与入口</td><td>公众号 + 微信小程序双形态。公众号菜单「教务功能」「宝宝爱玩」；小程序「校园工具箱」</td></tr>
+  <tr><td>账号体系</td><td>对接学校教务系统；公开教程明确区分「教务系统密码（有验证码）」与「门户网站密码（无验证码）」</td></tr>
+  <tr><td>演进路线</td><td>2023 公众号 H5 → 2026-03 日历订阅/空教室/成绩排名 → 2026-10 发布小程序 → 2026-12 十种外观、考试壁纸、全校易错题</td></tr>
+</table>
+<p>这条路线说明：校园工具的价值不在「原生壳」，而在<b>把学校已有数据重新组织成好用的形态</b>。它先用最低成本的公众号验证需求，再投入小程序。你走的是 PWA + Android 壳 + 官网，起点更高，但同样应坚持「数据再加工优先于平台形态扩张」。</p>
+
+<h3>功能全景（官方推文与第三方收录整理，6 组 20 项）</h3>
+<ul class="tight">
+  <li><b>课表与协作</b>：今日/本周切换并记忆、字体背景可调、深色模式、紧凑视图、非本周灰色标记、按需隐藏周末；蹭课（不进教务）；自定义课程；情侣课表（隐私模式/双人倒计时/共同计划）；空闲课表（群组密钥/只共享空闲/导出 Excel）；分享图；日历订阅 URL。</li>
+  <li><b>教室与教务</b>：空教室（按节次筛选、座位数）；自习室（与空教室独立）；考试（座位号/倒计时/壁纸/.ics/复习待办）；成绩（历年/排名/推免参考）；校历；体测计算。</li>
+  <li><b>备考与效率</b>：题库（章节练习/真题/全校易错题/薄弱章节诊断）；专注计时（番茄/正计时/防息屏/统计）；倒计时；日常打卡。</li>
+  <li><b>UGC 与个性化</b>：B课课程与教师评价；B饭食堂评价；10 种界面风格及背景/圆角/信息项可调。</li>
+</ul>
+
+<h2>2. 功能对照：你已经领先在哪里</h2>
+<p>对标的目的不是「别人有我也要有」，而是先确认哪些不该动。</p>
+<table>
+  <tr><th>功能</th><th>五山宝</th><th>bjtu-helper</th><th style="width:22%">判断</th></tr>
+  <tr><td>课表（周次/显示设置）</td><td>有</td><td>有，精确周集合 + 冲突检测</td><td><span class="tag t-lead">已领先</span> 周次语义更严格</td></tr>
+  <tr><td>课程与老师评价</td><td>B课，结构化字段 + 自由评价</td><td>凭证校验 + 时间窗 + 限流 + 敏感词 + 举报审核</td><td><span class="tag t-lead">明显领先</span> 治理体系完整</td></tr>
+  <tr><td>日历同步</td><td>订阅 URL（webcal）</td><td>原生桥写入 + .ics 批量导出（RRULE/EXDATE）</td><td><span class="tag t-lead">已领先</span> 方向更对</td></tr>
+  <tr><td>空闲课表</td><td>群组密钥、最多 20 群</td><td>已上线，全挂真实用户门禁</td><td><span class="tag t-same">持平</span> 你多了认证</td></tr>
+  <tr><td>情侣课表</td><td>双人倒计时、共同计划、隐私模式</td><td>已上线，同等功能</td><td><span class="tag t-same">持平</span></td></tr>
+  <tr><td>蹭课 / 自定义课程</td><td>搜索加入课表，不回写教务</td><td>未见通用入口</td><td><span class="tag t-gap">缺口</span> P0</td></tr>
+  <tr><td>考试安排</td><td>座位号/壁纸/.ics/复习待办</td><td>时间地点座位号 + 闹钟</td><td><span class="tag t-gap">部分缺口</span> P1</td></tr>
+  <tr><td>成绩查询</td><td>历年 + 排名 + 推免参考</td><td>各学期、学分、绩点、加权计算</td><td><span class="tag t-gap">部分缺口</span> P2</td></tr>
+  <tr><td>空教室 / 自习室</td><td>两者独立</td><td>教室人数、教室占用；空闲教室已下架</td><td><span class="tag t-warn">策略不同</span> 见 §5.3</td></tr>
+  <tr><td>题库</td><td>全校易错题、薄弱章节诊断</td><td>无</td><td><span class="tag t-obs">缺口</span> P2</td></tr>
+  <tr><td>专注计时</td><td>番茄钟 + 防息屏 + 统计</td><td>无</td><td><span class="tag t-gap">缺口</span> P1</td></tr>
+  <tr><td>食堂评价</td><td>B饭</td><td>无</td><td><span class="tag t-obs">缺口</span> P2 不建议优先</td></tr>
+  <tr><td>个性化外观</td><td>10 种风格</td><td>主题系统 + 深浅色</td><td><span class="tag t-gap">部分缺口</span> P1</td></tr>
+  <tr><td>登录凭证提示</td><td>明确区分教务/门户密码</td><td>SSO + 教务口令 + 站内密码并存</td><td><span class="tag t-gap">体验缺口</span> P0</td></tr>
+</table>
+
+<h3>2.1 评价体系：你比它严谨一个量级</h3>
+<p>五山宝的 B课公开描述是「搜索课程或老师 → 看评价 → 留评价」，字段为点评时间、点名情况、考试形式、期末成绩、平时作业。你的方案已经做到：写权限凭证化（<code>verified_enrollments</code> 由服务端写入，未修读不能评）、时间窗约束（开课满 7 天开放、结课后 60 天锁定）、成绩分段自动回填、标签白名单与敏感词过滤、20/h 限流、3 人举报自动折叠、后台审核、同人同学期同课同师 Upsert。</p>
+<p><b>判断</b>：五山宝从 2023 年做到现在，证明了「结构化课程评价」是真实高频需求；你的实现质量明显更高。这件事不需要再论证要不要做，按既定方案推进即可。</p>
+
+<h3>2.2 日历：它的方案你已经评估并否决过</h3>
+<p>这是最容易被误判为「缺口」的一项。五山宝生成订阅 URL，用户复制到苹果日历「添加订阅日历」或安卓日历「URL 导入」——跨设备、自动更新、无需登录，但依赖系统后台拉取，实时性差，部分安卓浏览器打不开。</p>
+<p>你的 <code>calendarBridge.ts</code> 里记录了完全相同的判断：纯浏览器无法直接写系统日历；webcal 订阅在部分 Android 浏览器失败率高、实时性差。于是选了「有原生桥 → 申请权限直接写入 + 稳定 uid 去重更新；无桥 → 下载 .ics 导入」，<code>icsExport.ts</code> 还处理了 RFC5545 按字节折行、本地时间不带 Z、RRULE + EXDATE 表达精确周集合、缺时间时导出全天事件而非猜 00:00。</p>
+<p><b>判断</b>：不要把订阅 URL 当主通道迁回来，那是倒退。它唯一可借鉴的次要价值是「免登录轻量入口」——若做官网获客，可考虑游客生成一次性订阅链接（需随机 token），与已登录用户的原生桥通道并存而非替代。仍是 P2。</p>
+
+<h3>2.3 时间协作：同构，但你多了认证门禁</h3>
+<p>五山宝的空闲课表用群组密钥，最多 20 群，只共享忙闲不共享课程。你的 <code>freeschedule</code> / <code>couple</code> 已上线，且 <code>share.ts</code> 全挂认证。你的注册表注释里写得很清楚：游客账号 14 天不活跃即回收，用它加入群组等于给群主塞一个随时消失的成员。<b>保持现状，不要为了「更像竞品」放开游客限制。</b></p>
+
+<h2>3. 真正值得借鉴的 3 项</h2>
+
+<div class="card p0">
+<h3>【P0】蹭课 / 自定义课程：把评价体系变成闭环</h3>
+<p><b>五山宝怎么做</b>：在 B课搜课程名或老师 → 看评价 → 「我要蹭课」加入 → 蹭课显示在五山宝课表但<b>不写入教务系统</b>；点「更多该老师的课程推荐」看该老师本学期所有课；课表空白处可直接添加自定义课程；两者都能进日历订阅。</p>
+<p class="why"><b>为什么值得</b>：这是它最聪明的一处链路——把「看评价」这个低频浏览行为，转化成「加入我的课表」这个高频使用行为。评价是入口，课表是沉淀。你已有教师聚合视图与课程身份归一化，离闭环只差一步。</p>
+<p class="sub">你的落地点</p>
+<ul class="tight">
+  <li>数据层复用已有 <code>courses.source</code> 字段，区分 <code>bksy</code> / <code>manual</code> / <code>audit</code>（蹭课）。</li>
+  <li>前端在 <code>CourseDetailModal</code> / <code>TeacherReviewsModal</code> 加「加入我的课表」。</li>
+  <li>冲突检测沿用 <code>courseHitsWeek()</code> 的精确周次逻辑提示，不要静默覆盖。</li>
+  <li><code>icsExport.ts</code> 已按全量课程导出，蹭课自动进入 .ics，无需改动。</li>
+</ul>
+<div class="risk"><b>风险与边界</b>：蹭课数据绝不能回写教务系统，UI 上要写清「仅显示在本站课表」；必须保留移除入口；不要做全校蹭课热度榜，会诱导占用课堂资源。</div>
+</div>
+
+<div class="card p0">
+<h3>【P0】登录凭证路径：在 UI 上明示，别让用户猜</h3>
+<p><b>五山宝怎么做</b>：新生指南里专门用一整段解释「打开开关 = 门户网站密码（无验证码），不打开 = 教务系统密码（有验证码）」，并直说「大部分都是分不清这两个密码引起的」。</p>
+<p class="why"><b>为什么值得</b>：你同样有三类凭证——学校 SSO、教务系统口令、站内注册密码，且已明确「教务口令 ≠ 站内密码」。这类问题的特点是技术上完全正常，用户侧表现为「密码没错但登不上」，不产生异常日志，只变成口碑流失。修复成本几乎为零。</p>
+<p class="sub">你的落地点</p>
+<ul class="tight">
+  <li>登录页与「重新验证」弹窗的密码框加用途说明 + 凭证类型切换。</li>
+  <li>沿用 SSO 错误码 40400（引导激活）、41100/41102（次数过多）的分场景文案语气。</li>
+  <li>不改后端任何逻辑，纯文案与入口调整。</li>
+</ul>
+</div>
+
+<div class="card p1">
+<h3>【P1】考试数据的多形态再加工</h3>
+<p><b>五山宝怎么做</b>：同一份考试数据衍生四种形态——考场时间座位号、「加入倒计时」（首页显示距开考 21 小时）、「生成考表壁纸」、「导出 .ics + 添加复习待办」。</p>
+<p class="why"><b>为什么值得</b>：典型的数据不变、感知翻倍。壁纸尤其适合校园产品：会被保存到相册、发朋友圈，是自然传播载体，而实现上只是把已有 <code>ShareImagePreview.tsx</code> 的画布换成手机尺寸。</p>
+<p class="sub">你的落地点</p>
+<ul class="tight">
+  <li>复用 <code>ShareImagePreview.tsx</code> 输出竖版壁纸（如 1170×2532），走 <code>saveFile</code>。</li>
+  <li>复习待办调 <code>plans.ts</code> 创建接口，按考试日期倒推，注意既有提醒幂等逻辑。</li>
+  <li>倒计时沿用首页「临考提醒」组件，不新建页面。</li>
+</ul>
+<div class="risk"><b>风险与边界</b>：壁纸上的座位号是个人信息，沿用「是否显示教室/教师」开关思路，座位号默认关闭；待办用考试 id 做幂等键，不重复创建。</div>
+</div>
+
+<div class="card p1">
+<h3>【P1】自习专注计时：独立模块，联动现有数据</h3>
+<p><b>五山宝怎么做</b>：番茄倒计时/正计时（15/25/45/60 分钟）、专注期间屏幕常亮当桌钟、离开页面自动关闭常亮、结束一键记入统计；推文强调「与空教室联动：找完教室专注学习」。</p>
+<p class="why"><b>为什么值得</b>：这是它新增功能里唯一<b>不依赖学校数据源</b>的模块——不受教务改版、验证码、证书链这些你熟悉的问题影响，稳定性最高。它把工具变成陪伴，是留存类功能。</p>
+<p class="sub">你的落地点</p>
+<ul class="tight">
+  <li>独立工具页，计时状态存前端，结束时写本地统计（先不上云，避免多端同步复杂度）。</li>
+  <li>从 <code>occupancy</code> 教室列表进入时把教室号带入计时页标题。</li>
+  <li>可从某条 DDL 进入专注，结束后把时长记到该任务下。</li>
+  <li>防息屏用 Wake Lock API，不支持时降级提示；离开页面必须显式 release。</li>
+</ul>
+</div>
+
+<div class="card p1">
+<h3>【P1】课表显示设置的细颗粒度</h3>
+<p><b>五山宝怎么做</b>：把显示拆成独立开关——紧凑视图、显示非本周课程（灰色）、按需显示周末、字体大小、背景、一键恢复默认；分享图还能单独控制教室/教师/起止周是否出现。</p>
+<p class="why"><b>为什么值得</b>：你的课表已有精确周次集合和冲突检测，但「怎么看」这一层若少于竞品，用户会觉得「功能有但不好用」。纯前端改动，无后端风险，性价比最高。</p>
+<p class="sub">你的落地点</p>
+<ul class="tight">
+  <li>在 <code>ScheduleView.tsx</code> 设置面板补齐开关，状态持久化到 localStorage。</li>
+  <li>沿用前后端 CSS 类名对齐规范，避免样式漂移。</li>
+  <li>分享图开关接到 <code>ShareImagePreview.tsx</code>，与隐私策略统一。</li>
+</ul>
+</div>
+
+<h2>4. 观察项与明确不建议照搬的</h2>
+<table>
+  <tr><th style="width:24%">条目</th><th>结论</th></tr>
+  <tr><td>题库 / 全校易错题 <span class="tag t-obs">P2</span></td><td>「聚合全校作答错误率」是数据飞轮，但需要足够用户基数才转得起来；样本不足会退化成固定题库。题库还涉及版权与答案准确性，出错代价比空教室数据错更大。等评价体系沉淀出课程身份再评估。</td></tr>
+  <tr><td>食堂评价 B饭 <span class="tag t-obs">P2</span></td><td>需求真实，但食堂/菜品评价更容易出现人身攻击、广告导流、同业竞争。你已有的治理框架是为「实名修读凭证 + 学生身份」设计的，食堂评价没有凭证锚点，滥用门槛更低，且与学业主线关联弱。</td></tr>
+  <tr><td>空教室 <span class="tag t-warn">策略差异</span></td><td>你的「空闲教室」已下架（读 200 [] 写 410），五山宝则保留空教室与自习室两个独立功能。这不是缺功能，而是数据源可靠性判断不同。保持你的判断；除非确认北交大有稳定可解析的数据源，否则恢复只会制造「显示有空教室、实际锁门」的坏体验。真要做优先做静态的「固定自习室安排」。</td></tr>
+  <tr><td>成绩排名 / 推免参考 <span class="tag t-obs">P2</span></td><td>排名一旦展示，用户会用它做推免决策——数据准确性不足时风险由你承担。要先解决排名口径与教务处一致、数据延迟标注、同名课程/转专业/重修样本处理。建议先只做个人成绩趋势，不做横向排名。</td></tr>
+  <tr><td>日常打卡 <span class="tag t-obs">P2</span></td><td>是粘性工具。它和专注计时可以合并成一个「学习记录」模块（专注时长自动成为打卡内容），不要做两套独立功能。</td></tr>
+</table>
+
+<h2>5. 附带参考：Bugaoshan（四川大学开源校园助手）</h2>
+<p>检索中还发现一个更值得做<b>技术对标</b>的对象：Bugaoshan，四川大学校园助手 App，Flutter 开发，AGPL-3.0 开源。功能覆盖课表导入 + 桌面小组件、成绩、考试、体测、空教室、余额查询（校园卡/网费/宿舍水电/空调，带历史趋势）、校历、第二课堂、培养方案、校园网设备管理、公告栏、志愿平台、个性化。2026-11 新增图书馆打印扫码与研究生房间预约。</p>
+<p>它比五山宝更值得参考的三点：</p>
+<ol>
+  <li><b>隐私立场可作为产品卖点</b>：明确声明「不使用 Firebase/GMS 等专有服务」「无第三方追踪或分析」「数据直连学校官方服务」。你的项目是 MIT 纯源码口径、单端口自部署，天然具备同样性质，但官网未必讲清楚了。把「无追踪、自托管、源码可审」写进关于页，是零成本的信任建设。</li>
+  <li><b>桌面小组件</b>：WebView 壳能补而网页做不到的原生能力。课表与考试倒计时放桌面，比打开 App 更近一步。</li>
+  <li><b>多来源余额 + 历史趋势</b>：把校园卡、网费、宿舍水电、空调余额聚合。你的应用目前只有校园卡入口，但依赖学校接口可得性，<b>不建议现在做</b>。</li>
+</ol>
+<p class="muted" style="font-size:14px;color:var(--muted)">局限：Flutter App 形态与你的 React PWA + WebView 壳架构不同，只能借鉴产品思路，不能借鉴实现。</p>
+
+<h2>6. 建议落地路线图</h2>
+<table>
+  <tr><th>阶段</th><th>动作</th><th>涉及模块</th><th>验收标准</th></tr>
+  <tr><td>第 1 步</td><td>登录页凭证类型明示</td><td>前端登录/重新验证弹窗</td><td>三类密码各有用途说明；不改动后端</td></tr>
+  <tr><td>第 2 步</td><td>蹭课与自定义课程</td><td><code>courses.source</code>、课程/教师详情弹窗</td><td>加入后显示在课表且不回写教务；冲突有提示；可移除</td></tr>
+  <tr><td>第 3 步</td><td>考试壁纸 + 复习待办</td><td><code>ShareImagePreview</code>、<code>plans.ts</code>、<code>exams</code></td><td>壁纸可隐藏座位号；待办幂等不重复创建</td></tr>
+  <tr><td>第 4 步</td><td>课表显示设置补齐</td><td><code>ScheduleView.tsx</code>、CSS</td><td>开关可持久化；一键恢复默认可用</td></tr>
+  <tr><td>第 5 步</td><td>专注计时</td><td>新工具页 + Wake Lock</td><td>离开页面释放常亮；统计本地持久化</td></tr>
+  <tr><td>观察</td><td>题库、食堂评价、排名、打卡</td><td>—</td><td>暂不排期，按用户反馈决定</td></tr>
+</table>
+
+<h2>7. 信息来源与局限</h2>
+<p>主要来源（公开网页，检索日期 2026-12-09）：五山宝公众号《使用指南 | B课&B饭》（2023-11-13）、《重磅发布！五山宝小程序》（2026-10）、《又双叒更新啦》（2026-12）、《新功能：日历课表，空教室，成绩排名》（2026-03）、《使用指南 课表》与《新学期课表来啦》（登录凭证）；微信雷达「五山宝学习助手」收录条目；今日头条用户帖《华南农课表导入日历》（2026-09-01）；抖音华农新生必备内容；AndroidHIT「Bugaoshan」条目（版本 2.6.0，2026-11-20）。</p>
+<div class="notice">
+  <b>局限</b>：五山宝没有官方技术文档，功能信息来自公众号推文与第三方收录，可能存在已下线或变更的功能；我没有实际登录体验（需要华南农大教务账号），交互细节与稳定性判断均基于公开描述。对 bjtu-helper 现状的判断来自源码与既有文档核对（<code>appRegistry.ts</code>、<code>icsExport.ts</code>、<code>calendarBridge.ts</code>、<code>evaluations.ts</code> 等），未逐一运行验证。<br>
+  <b>建议</b>：你若方便，在微信里搜「五山宝」或「五山宝学习助手」亲自体验五分钟，重点看它的课表显示设置和考试壁纸——这两处的交互细节是文字描述很难还原的。
+</div>
+
+<div class="footer">报告完 · 2026-12-09 · bjtu-helper 竞品对标系列</div>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>六功能扩展 · 技术方案 · bjtu-helper</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23235f8c'/%3E%3Cpath d='M8 8h16v16H8z' stroke='white' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{font-family:'PingFang SC','Microsoft YaHei',system-ui,sans-serif;background:#f3f6f9;color:#273643;font-size:16px;line-height:1.75;color-scheme:light;--navy:#235f8c;--line:#d7e0e7;--muted:#546471}
+*{box-sizing:border-box}body{margin:0;padding:24px 12px}
+main{max-width:1120px;margin:auto;padding:34px 44px 60px;background:#fff;border:1px solid var(--line);border-radius:8px}
+h1{font-size:30px;line-height:1.35;margin:0 0 6px;color:var(--navy)}
+.meta{color:var(--muted);font-size:14px;margin-bottom:24px}.meta span{margin-right:18px}
+h2{font-size:23px;margin:38px 0 12px;padding-bottom:9px;border-bottom:1px solid var(--line);color:var(--navy)}
+h3{font-size:19px;margin:26px 0 8px}h4{font-size:16px;margin:18px 0 6px;color:#2c4d63}
+p,li{overflow-wrap:anywhere}code{background:#f2f5f8;padding:1px 5px;border-radius:3px;font-size:.9em;color:#1f5678}
+pre{background:#f6f8fa;border:1px solid var(--line);border-radius:6px;padding:12px 16px;overflow-x:auto;font-size:13.5px;line-height:1.6}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:15px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#eef3f7;color:#2d4b62;font-weight:600}tr:nth-child(even) td{background:#fafcfd}
+.ok{color:#1c6b45;font-weight:600}.no{color:#9c3d34;font-weight:600}.warn{color:#9a5b12;font-weight:600}
+.summary{border:1px solid #b9d3e6;background:#eef6fb;border-radius:8px;padding:18px 24px;margin:22px 0}
+.summary .lead{font-size:18px;font-weight:600;color:var(--navy);margin-bottom:8px}
+.rule{background:#fff9e9;border-left:4px solid #b8860b;padding:12px 16px;border-radius:0 6px 6px 0;margin:16px 0}
+.decision{background:#fdf0ee;border-left:4px solid #9c3d34;padding:14px 18px;border-radius:0 6px 6px 0;margin:18px 0}
+.decision h3{margin-top:0;color:#9c3d34}
+.note{font-size:14px;color:var(--muted)}
+a{color:var(--navy);text-underline-offset:3px}
+@media(max-width:760px){main{padding:22px 18px 48px}table{font-size:14px}}
+@media print{body{background:#fff;padding:0}main{border:0;max-width:none;padding:0}h2{page-break-after:avoid}table,pre{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+
+<h1>六功能扩展 · 技术方案</h1>
+<div class="meta"><span>项目：bjtu-helper（交大小助手）</span><span>日期：2026-12-09</span><span>性质：技术方案（供实施与评审）</span></div>
+
+<div class="summary">
+<div class="lead">先给结论：六个功能不是同一量级，不能一个迭代全做</div>
+<table>
+<tr><th>功能</th><th>结论</th><th>主要理由</th></tr>
+<tr><td>蹭课 / 自定义课程 + 评价闭环</td><td class="ok">做，第二批</td><td>有现成 <code>courses.source</code> 和评价体系，改动集中在前端；难点是新课程周次语义</td></tr>
+<tr><td>考试多形态再加工</td><td class="ok">做，第一批</td><td>壁纸、复习待办、倒计时底座都已存在（<code>shareImage.ts</code>、<code>examToTask</code>、<code>.ics</code>），属接线而非造轮子</td></tr>
+<tr><td>专注计时联动</td><td class="ok">做，第一批</td><td>纯前端、无后端表、无隐私风险；限制在「计时 + 本地统计」</td></tr>
+<tr><td>食堂评价</td><td class="warn">做，第三批，降级为试点</td><td>治理框架可复用，但没有凭证锚点，滥用风险高于课程评价；先单食堂试点</td></tr>
+<tr><td>专业排名</td><td class="no">不做横向排名，改为学业画像</td><td><code>grades</code> 只有本人数据，无专业/年级字段，样本口径无法与教务处对齐</td></tr>
+<tr><td>日常打卡</td><td class="ok">做，但合并进专注计时</td><td>单独建表会产生两套统计；作为专注计时的派生视图即可</td></tr>
+</table>
+<p style="margin-bottom:0"><b>建议分三批</b>：第一批（考试 + 专注/打卡）→ 第二批（蹭课 + 自定义课程）→ 第三批（食堂评价试点）。专业排名以学业画像替代。</p>
+</div>
+
+<h2>1. 通用约束（所有功能必须遵守）</h2>
+<ol>
+<li><b>类型双份同步</b>：<code>server/src/types.ts</code> 与 <code>web/src/types.ts</code> 共享接口和枚举必须同步。</li>
+<li><b>认证门禁</b>：读接口默认 <code>authenticate</code>；UGC 写接口再加 <code>requireRealUser</code>（游客 14 天不活跃即回收，不能作为 UGC 身份）。</li>
+<li><b><code>/api</code> 默认 no-store</b>：已在中间件统一设置，新接口不要覆盖。</li>
+<li><b>事务</b>：两张表写入必须包 <code>tx()</code>；<code>tx()</code> 不可嵌套。</li>
+<li><b>限流</b>：高频写接口加 per-user 滑动窗口；广度类用 <code>makeFanoutTracker</code> 而非 <code>Set</code>。</li>
+<li><b>取消请求</b>：前端新 load 用 <code>useAbortController().begin()</code>，aborted 后不 setState。</li>
+<li><b>弹层</b>：Portal 到 body；fixed 居中 + 入场动画用 <code>backwards</code>，keyframes 每帧重复 <code>translateX(-50%)</code>。</li>
+<li><b>应用入口三处同步</b>：<code>appRegistry.ts</code> → <code>AppEntryHost.tsx</code> switch → 后端路由，漏一处就白屏。</li>
+<li><b>CSS 类名对齐</b>：改名前 grep 全文。</li>
+<li><b>退出登录</b>：新 Cache 加入 <code>purgeApiCaches()</code>，用户快照加入 <code>pruneUserSnapshots('')</code>。</li>
+<li><b>typecheck 零错误</b>：<code>npm run typecheck</code>（含 scripts）是硬门槛。</li>
+</ol>
+
+<h2>2. 蹭课 / 自定义课程与评价闭环</h2>
+<h3>2.1 目标与边界</h3>
+<p><b>要做</b>：从课程/教师评价页把课加到自己课表（蹭课），或手动创建自定义课程；视觉上区分；能导出日历；<b>蹭课不能获得评价资格</b>。</p>
+<p><b>不做</b>：不建全校课程目录（现有数据源只有本人课表和成绩）；蹭课不写进 <code>verified_enrollments</code>（那是服务端 MIS/BKSY 专属凭证表）。</p>
+<h3>2.2 数据模型</h3>
+<p>复用 <code>courses</code> 表，不新建业务表。<code>source</code> 列已由 <code>ensureCol</code> 迁移存在，取值扩展为：</p>
+<pre>export type CourseSource = 'bksy' | 'aa' | 'photo' | 'manual' | 'audit'
+// audit = 蹭课：用户主动加入、未经教务验证的课程</pre>
+<p><b>为什么复用</b>：周/月视图、冲突检测、<code>.ics</code> 导出、<code>shareImage</code> 都读 <code>courses</code>；新建表意味着五处都要改。<code>source</code> 的语义本就是"课从哪来"。</p>
+<div class="rule"><b>实现前必须确认</b>：<code>replaceCourses()</code> 与 MIS 整表导入只替换 <code>source IN ('bksy','aa')</code> 的行，保留 <code>manual</code> 与 <code>audit</code>。不确定就先补测试再动。</div>
+<p>周次沿用 <code>weeks: number[]</code> 精确集合优先（<code>courseHitsWeek()</code>）；前端表单必须支持具体周次多选，否则非连续周的蹭课会显示错。</p>
+<h3>2.3 接口</h3>
+<p>不新增接口。现有 <code>POST /api/courses</code> 即可，只需：接受 <code>source='audit'</code> 并白名单校验；<code>audit</code> 时强制 <code>courseCode=''</code>；响应返回 <code>source</code> 供前端渲染。</p>
+<h3>2.4 前端落点</h3>
+<table>
+<tr><th>文件</th><th>改动</th></tr>
+<tr><td><code>web/src/types.ts</code></td><td><code>CourseSource</code> 增加 <code>'audit'</code></td></tr>
+<tr><td><code>CourseForm.tsx</code></td><td>来源增加"蹭课"；周次多选；提交带 source</td></tr>
+<tr><td><code>CourseDetailModal.tsx</code></td><td>增加"加入我的课表（蹭课）"；已加入时禁用；从评价页预填课程名/教师/学期</td></tr>
+<tr><td><code>TeacherReviewsModal.tsx</code></td><td>教师课程列表项增加同样按钮</td></tr>
+<tr><td><code>WeekGrid.tsx</code></td><td>蹭课课程虚线边框 + 角标"蹭"；<code>inactiveCourses</code> 同样处理</td></tr>
+<tr><td><code>ScheduleDisplaySheet.tsx</code></td><td>显示设置增加"蹭课课程"开关（默认开）</td></tr>
+<tr><td><code>icsExport.ts</code></td><td>蹭课 SUMMARY 前加"蹭课"前缀，不与其他课程合并</td></tr>
+</table>
+<h3>2.5 闭环的正确方向</h3>
+<pre>看评价 → 发现感兴趣的课 → 加入课表（蹭） → 上完课想评价
+                                  ↓
+                   资格仍由 verified_enrollments 决定
+                                  ↓
+            没修读 → "评价仅对已修读课程开放"</pre>
+<p><code>CourseDetailModal</code> 已有的 <code>eligibility</code>（服务端算好）是唯一权威，前端不能因为"课表里有这门课"就放开评价按钮。这条要写进单测。</p>
+
+<h2>3. 考试数据多形态再加工</h2>
+<h3>3.1 壁纸</h3>
+<p><b>底座</b>：<code>shareImage.ts</code>（零依赖 Canvas，W=1080，固定浅色底）、<code>ShareImagePreview.tsx</code>（全屏预览 + 长按保存）、<code>saveFile.ts</code>（原生桥 + 浏览器回退）。</p>
+<p><b>新增</b> <code>web/src/lib/examWallpaper.ts</code>：</p>
+<pre>export interface ExamWallpaperOptions {
+  showSeat: boolean        // 座位号，默认 false
+  showLocation: boolean    // 考场，默认 true
+  showCountdown: boolean   // "距开考 N 小时"
+  theme: 'light' | 'dark'  // 对外产物，默认 light
+}
+export function buildExamWallpaper(exams: Exam[], now: Date, opts): string</pre>
+<ul>
+<li><b>尺寸固定</b> 1170×2532。用 <code>devicePixelRatio</code> 会让不同设备导出尺寸不一致。</li>
+<li><b>复用</b> <code>shareImage.ts</code> 的 <code>wrapText()</code> / <code>roundRect()</code>；未导出就改成 <code>export</code>，不要复制。</li>
+<li><b>时间口径</b>：倒计时由 <code>examWindow.ts</code> 的 <code>countdownOf()</code> 计算，不在壁纸里另算；缺时间写"时间待定"。</li>
+<li><b>隐私</b>：座位号默认关闭。座位号 + 考场 + 姓名可定位到个人。</li>
+</ul>
+<h3>3.2 复习待办</h3>
+<p>现有 <code>POST /api/exams/:id/to-task</code> 是"考试当天 DDL"（<code>exams.task_id</code> 已占用）。复习待办是<b>另一类任务</b>，用 <code>tasks.source_key</code> + <code>ddl_import_links</code> 幂等：</p>
+<pre>`examreview:&lt;examId&gt;:D-&lt;n&gt;`   // 如 examreview:42:D-7
+
+POST /api/exams/:id/review-plan
+Body: { offsets: number[] }   // 提前天数，如 [7,3,1]，最多 5 个
+Response: { created, reused, tasks }</pre>
+<ul>
+<li>用 <code>ddl_import_links</code> 的 <code>(user_id, source, source_key)</code> 唯一键，source 固定 <code>'examreview'</code>；</li>
+<li>已存在则<b>更新</b> <code>due_date</code>（教务改期后复习计划跟着走），不新建；</li>
+<li><code>type</code> 建议扩为含 <code>'review'</code>（前后端 <code>taskType.ts</code> 同步）；不改则用 <code>'other'</code> + notes 标注，但筛选体验差；</li>
+<li>插任务 + 写映射同事务；考试被替换时按 source_key 更新截止日（复用 <code>replaceExams()</code> 的旧映射回填模式）。</li>
+</ul>
+<h3>3.3 倒计时</h3>
+<p><code>ExamSprintCard</code> 已有 <code>countdownOf()</code> 四档。只需把折叠状态持久化到 <code>settings.data.examSprintCollapsed</code>。<b>不建独立倒计时实体、不新增提醒</b>——已由 <code>.ics</code> VALARM 和原生闹钟覆盖。</p>
+<div class="note"><b>更正前一份报告</b>：服务端已有 <code>/api/calendar/token</code> 与 <code>/api/calendar/:feed</code>（token 脱敏、RFC5545 折行、VALARM 齐全）。"订阅 URL 已被否决"表述不准确——正确说法是「原生桥写入 + 下载 ICS + 服务端订阅 feed」三通道并存，订阅不承担实时性。本方案沿用现状。</div>
+
+<h2>4. 专注计时与现有数据联动</h2>
+<h3>4.1 边界</h3>
+<p><b>做</b>：番茄/正计时、防息屏、结束记一笔学习时长；从 DDL 任务或教室占用页进入。<b>不做</b>：建表上云、跨设备同步、系统通知/原生闹钟、专注排行榜。</p>
+<h3>4.2 实现</h3>
+<pre>export type FocusMode = 'pomodoro' | 'countup'
+export interface FocusSession {
+  id: string; startedAt: number; endedAt: number; durationSec: number
+  sourceType: 'task' | 'course' | 'classroom' | 'manual'
+  sourceId?: number | string; label: string
+}
+export function elapsedSec(startedAt: number, now: number): number
+export function formatClock(sec: number): string
+export function shortSession(s: FocusSession): FocusSession</pre>
+<p><b>为什么先写纯函数</b>：计时 bug（负数、跨天、暂停续算）最难靠手动点发现，纯函数可直接单测。</p>
+<ul>
+<li><b>持久化</b>：<code>localStorage['bjtu-focus-sessions']</code>，上限 500 条，写入前 <code>shortSession()</code> 裁剪，避免 QuotaExceededError；</li>
+<li><b>防息屏</b>：Wake Lock API，<code>visibilitychange</code> 隐藏与页面卸载时 release；不支持时提示"保持页面前台"，不报错；</li>
+<li><b>联动入口</b>：<code>TaskDetailModal</code> 带 <code>sourceType:'task'</code>；<code>OccupancyApp</code> 带教室号；<code>ScheduleView</code> "下一节课"带 <code>sourceType:'course'</code>。</li>
+</ul>
+<h3>4.3 日常打卡：合并，不新建</h3>
+<p>打卡是专注计时的派生视图：当天 ≥1 条会话即自动打卡；"补打卡"插入 <code>durationSec=0</code> 的会话并标注"补记"；导出复用 <code>markdownExport.ts</code> 输出周报。<b>不上服务端、不建表、不加接口。</b>连续天数用 <code>date.ts</code> 的本地日期函数，不用 <code>toISOString()</code>。</p>
+
+<h2>5. 食堂评价（试点）</h2>
+<h3>5.1 数据模型</h3>
+<p>新建 3 张表，不扩展 <code>evaluation_votes</code> 的 CHECK（SQLite 改 CHECK 只能重建表，试点功能独立表爆炸半径更小）：</p>
+<pre>CREATE TABLE canteen_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  canteen TEXT NOT NULL, window TEXT NOT NULL DEFAULT '', dish TEXT NOT NULL DEFAULT '',
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  tags TEXT NOT NULL DEFAULT '[]',
+  comment TEXT NOT NULL DEFAULT '' CHECK (length(comment) &lt;= 300),
+  status TEXT NOT NULL DEFAULT 'visible'
+         CHECK (status IN ('visible','auto_hidden','admin_hidden')),
+  helpful_count INTEGER NOT NULL DEFAULT 0, report_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (user_id, canteen, window, dish)   -- 一人一菜一条，防刷屏
+);</pre>
+<p>另有 <code>canteen_review_votes</code>（review_id + user_id 主键）与 <code>canteen_review_reports</code>（reason 五类 + 同人唯一）。</p>
+<h3>5.2 治理与凭证</h3>
+<p>复用 <code>contentFilter.ts</code> 的敏感词检查、<code>evaluations.ts</code> 的 <code>REPORT_HIDE_THRESHOLD=3</code> 及限流常量（导出后引用，不复制数值）。课程评价靠 <code>verified_enrollments</code> 证明"上过这门课"，食堂评价没有等价凭证，替代方案：</p>
+<ol>
+<li><code>authenticate + requireRealUser</code>（至少真实账号）；</li>
+<li>per-user 限流：写 10/h、点赞 60/h、举报 10/h；</li>
+<li><code>(user, canteen, window, dish)</code> 唯一，改评价走 PUT；</li>
+<li>不做"认证食客"之类身份声明。</li>
+</ol>
+<h3>5.3 试点范围</h3>
+<p>一期只开放<b>一个食堂</b>（具体名称由你在实施前从学校官网确认后写入 <code>CANTEEN_PILOT</code>）。不在文档里写未经确认的名单——名字错了，用户会认为整个功能不可信。</p>
+<p>前端：<code>appRegistry.ts</code> 增加 <code>canteen</code>（<code>status:'beta'</code>）→ <code>AppEntryHost.tsx</code> 加 case → 新建 <code>CanteenApp.tsx</code> → <code>AdminView.tsx</code> 加"食堂评价审核"分栏（复用 <code>AdminEvaluations.tsx</code> 模式）。</p>
+
+<div class="decision">
+<h3>6. 专业排名：技术判断——不能做横向排名</h3>
+<p>这一节直说，不绕。</p>
+<p><b>现有 <code>grades</code> 表能提供</b>：<code>user_id</code>、<code>course_score</code>（等级制为 NULL）、<code>course_credits</code>、<code>course_year</code>、<code>semester</code>、<code>course_type</code>、<code>course_code</code>，唯一键 <code>(user_id, grade_key)</code>，教务 <code>ln</code>/<code>lr</code> 两类全成功才覆盖。</p>
+<p><b>做"专业排名"缺什么</b>：</p>
+<ol>
+<li><b>没有专业和年级字段</b>。<code>course_year</code>/<code>semester</code> 是课程开课时间，不是学生所属专业年级。</li>
+<li><b>没有全校成绩池</b>。每用户只能看自己同步的成绩；样本完整性、重修处理不可控，算出的排名必然错。</li>
+<li><b>口径无法对齐</b>。我们的 <code>GRADE_REPRESENTATIVE</code>（A95/A-87/…，加权 Σ(分×学分)/Σ学分）是展示口径，不是教务口径；用展示口径算的排名和教务数字对不上，用户会拿它做推免决策。</li>
+<li><b>排名是敏感信息</b>。"你在专业第 N 名"是基于不完整数据对外发布判断。</li>
+</ol>
+<p>五山宝页面自己写"仅供参考，请以教务处公布的为准"——说明它也没拿到教务官方排名。</p>
+</div>
+<h3>6.2 替代：学业画像</h3>
+<table>
+<tr><th>卡片</th><th>数据源</th><th>说明</th></tr>
+<tr><td>加权均分</td><td><code>grades</code> + <code>GRADE_REPRESENTATIVE</code></td><td>1 位小数；等级制不计入</td></tr>
+<tr><td>学分完成度</td><td><code>course_credits</code> + <code>settings.officialCredits</code></td><td>总学分缺失时不显示</td></tr>
+<tr><td>课程类别分布</td><td><code>course_type</code></td><td>必修/限选/任选/体育</td></tr>
+<tr><td>学期趋势</td><td><code>course_year + semester</code></td><td>折线，每学期加权均分</td></tr>
+<tr><td>不及格/重修提示</td><td><code>course_score&lt;60</code> 或 <code>score_text</code></td><td>只提示，不下结论</td></tr>
+</table>
+<p>落点：<code>GradesApp.tsx</code> 增加"学业画像"分栏；页面底部常驻说明——<b>"本站数据来自教务同步，仅供个人参考，与教务处官方排名口径不同"</b>。</p>
+<h3>6.3 何时重新评估真排名</h3>
+<p>同时满足三条才重新评估：①有可信的专业/年级来源（教务接口给出或管理员核准，不能用户自填）；②拿到教务官方排名字段并<b>直接展示</b>（不自己算）；③明确标注数据时间与口径。在此之前，"超过全校 X% 同学"这类表述不要写进产品。</p>
+
+<h2>7. 日常打卡</h2>
+<p>已并入 §4.3，不重复设计。数据源 <code>localStorage</code> 的 <code>FocusSession[]</code>；派生规则：当天 ≥1 条会话即打卡；手动补记插 <code>durationSec=0</code> 会话；导出复用 <code>markdownExport.ts</code>；不上服务端、不建表、不加接口。</p>
+
+<h2>8. 数据库变更汇总</h2>
+<table>
+<tr><th>变更</th><th>类型</th><th>批次</th><th>风险</th></tr>
+<tr><td><code>courses.source</code> 增加 <code>'audit'</code></td><td>类型/校验，无 DDL</td><td>二</td><td>需确认 replaceCourses 保留 manual/audit</td></tr>
+<tr><td><code>tasks.type</code> 增加 <code>'review'</code>（可选）</td><td>类型 + taskType.ts 双份</td><td>二</td><td>不做则用 'other' + notes 标注</td></tr>
+<tr><td><code>canteen_reviews</code> / <code>_votes</code> / <code>_reports</code></td><td>新建 3 表</td><td>三</td><td>低，独立表</td></tr>
+<tr><td><code>settings.data.examSprintCollapsed</code></td><td>JSON 字段，无迁移</td><td>一</td><td>无</td></tr>
+<tr><td><code>localStorage.bjtu-focus-sessions</code></td><td>前端本地</td><td>一</td><td>无</td></tr>
+</table>
+<p><b>明确不做的 DDL</b>：不建 <code>focus_sessions</code>、不建 <code>checkins</code>、不建 <code>rankings</code>、不建全校课程目录表。</p>
+
+<h2>9. 新增接口清单</h2>
+<table>
+<tr><th>方法</th><th>路径</th><th>认证</th><th>批次</th></tr>
+<tr><td>POST</td><td><code>/api/courses</code>（扩展 <code>source='audit'</code>）</td><td><code>authenticate</code></td><td>二</td></tr>
+<tr><td>POST</td><td><code>/api/exams/:id/review-plan</code></td><td><code>authenticate</code></td><td>一</td></tr>
+<tr><td>GET / PUT</td><td><code>/api/canteen/reviews</code></td><td><code>authenticate</code> / <code>+requireRealUser</code></td><td>三</td></tr>
+<tr><td>POST</td><td><code>/api/canteen/reviews/:id/vote</code> · <code>/report</code></td><td><code>+requireRealUser</code></td><td>三</td></tr>
+<tr><td>GET / POST</td><td><code>/api/admin/canteen/reports</code> · <code>/:id/moderate</code></td><td><code>+requireAdmin</code></td><td>三</td></tr>
+</table>
+<p>所有新接口走 <code>fail(res, err)</code> 统一出口；<code>HttpError</code> 从 <code>lib.ts</code> 引入。</p>
+
+<h2>10. 实施顺序与验收</h2>
+<table>
+<tr><th>批次</th><th>交付</th><th>验收</th></tr>
+<tr><td>一批 · 1</td><td><code>examWallpaper.ts</code> + <code>ShareImagePreview</code></td><td>壁纸不截断、座位号默认隐藏</td></tr>
+<tr><td>一批 · 2</td><td><code>POST /api/exams/:id/review-plan</code> + <code>ddl_import_links</code></td><td>重复点击无重复任务；改期后截止日更新</td></tr>
+<tr><td>一批 · 3</td><td><code>focusTimer.ts</code> + 专注页 + Wake Lock</td><td>跨标签页计时准确；隐藏后释放锁</td></tr>
+<tr><td>一批 · 4</td><td>打卡派生视图 + 周报导出</td><td>连续天数跨月正确</td></tr>
+<tr><td>二批 · 1</td><td>类型扩展 + <code>POST /api/courses</code> 白名单</td><td>接受 audit、拒绝未知 source</td></tr>
+<tr><td>二批 · 2</td><td><code>CourseForm</code> 周次多选 + 来源</td><td>离散周保存后显示正确</td></tr>
+<tr><td>二批 · 3</td><td>评价页"加入课表"按钮</td><td>未修读用户点评价仍 403</td></tr>
+<tr><td>二批 · 4</td><td><code>replaceCourses</code> 保护 manual/audit</td><td>整表导入后蹭课课程仍在</td></tr>
+<tr><td>三批 · 1</td><td>3 张表 + <code>canteenReviews.ts</code></td><td>幂等、限流、敏感词生效</td></tr>
+<tr><td>三批 · 2</td><td><code>CanteenApp</code> + 入口三处</td><td>游客被拦、真实用户可写</td></tr>
+<tr><td>三批 · 3</td><td>后台审核分栏</td><td>3 人举报自动折叠，可恢复</td></tr>
+</table>
+
+<h2>11. 测试计划</h2>
+<ol>
+<li><b>typecheck</b>：<code>npm run typecheck</code>（含 scripts）零错误。</li>
+<li><b>纯函数单测</b>：<code>elapsedSec</code> 跨天/暂停/负数；壁纸倒计时与 <code>countdownOf</code> 一致；蹭课 <code>courseHitsWeek</code> 精确集合 + 冲突检测。</li>
+<li><b>接口 smoke</b>（必须打真实接口）：<code>review-plan</code> 连调两次任务数不变；蹭课创建后 <code>GET /api/courses</code> 返回 <code>source='audit'</code>；蹭课用户点评价返回 403；食堂评价敏感词/限流/举报折叠。</li>
+<li><b>回归</b>：<code>npm run verify</code>（沙箱禁嵌套子进程时按既有方式手动逐步，测试加 <code>-- --skip-build</code>）。</li>
+</ol>
+
+<h2>12. 风险登记</h2>
+<table>
+<tr><th>风险</th><th>影响</th><th>缓解</th></tr>
+<tr><td>蹭课被误当作修读凭证</td><td>评价体系失真</td><td>服务端白名单 + 403 单测钉死</td></tr>
+<tr><td>整表导入清掉蹭课课程</td><td>用户数据丢失</td><td>实现前确认行为，补回归测试</td></tr>
+<tr><td>壁纸泄露座位号</td><td>个人信息外泄</td><td>默认关闭，分享前二次确认</td></tr>
+<tr><td>复习待办重复创建</td><td>DDL 列表被污染</td><td><code>ddl_import_links</code> 幂等 + 事务</td></tr>
+<tr><td>食堂评价滥用</td><td>治理成本</td><td>requireRealUser + 唯一约束 + 限流 + 举报折叠 + 单食堂试点</td></tr>
+<tr><td>排名数据不可靠</td><td>用户据错误数据决策</td><td>不做横向排名，改学业画像 + 口径声明</td></tr>
+<tr><td>localStorage 超配额</td><td>专注记录丢失</td><td>上限 500 条 + <code>shortSession()</code> 裁剪</td></tr>
+</table>
+
+<h2>13. 与前两份报告的差异说明</h2>
+<p>《2026-12-09-五山宝对标分析报告》中"日历订阅 URL 已被否决"的表述不准确。本次代码核对确认服务端已有 <code>/api/calendar/token</code> 与 <code>/api/calendar/:feed</code>，订阅通道实际存在且做了 token 脱敏与 RFC5545 折行。正确表述是：<b>订阅 URL 是三通道之一（原生桥写入、下载 ICS、服务端订阅 feed），不承担实时性要求</b>。本方案沿用现状，不做改动。其余结论一致。</p>
+
+<div class="footer note" style="margin-top:40px;padding-top:16px;border-top:1px solid var(--line)">方案完 · 2026-12-09 · bjtu-helper 功能扩展系列</div>
+
+</main>
+</body>
+</html>

@@ -2,7 +2,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes, scrypt, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
-import type { SemesterSettings, Settings, Term, ThemeMode, User } from './types.js'
+import type { SemesterSettings, Settings, Term, ThemeMode, SkinMode, User } from './types.js'
 import { makeCaptchaCode, renderCaptchaSvg } from './captcha.js'
 import { normalizeSettings } from './terms.js'
 import { normalizeTaskTypeList } from './taskType.js'
@@ -871,6 +871,10 @@ CREATE TABLE IF NOT EXISTS evaluation_reports (
   ensureCol('users', 'nickname', 'TEXT')
   ensureCol('users', 'avatar', 'TEXT')
   ensureCol('users', 'theme', `TEXT NOT NULL DEFAULT 'dark'`)
+  /* 主题皮肤（材质风格）：'default' = 现有扁平材质，'ios' = 液态玻璃。
+     与 theme **正交**（iOS 皮肤本身也有深浅两套），所以必须是独立列而不是
+     往 theme 里加第四个值 —— 否则用户切皮肤会丢掉原来的深浅偏好。 */
+  ensureCol('users', 'skin', `TEXT NOT NULL DEFAULT 'default'`)
   /* 帖子置顶（管理员可在详情页开关） */
   ensureCol('posts', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
   /* 校园墙：「围观」「蹲蹲」两个独立指标；
@@ -1066,6 +1070,10 @@ CREATE TABLE IF NOT EXISTS evaluation_reports (
 /* 存量数据回填：老账号没有昵称/主题时，用账号名与深色主题兜底 */
 db.exec(`UPDATE users SET nickname = username WHERE nickname IS NULL OR TRIM(nickname) = ''`)
 db.exec(`UPDATE users SET theme = 'dark' WHERE theme IS NULL OR theme NOT IN ('light','dark','system')`)
+/* 皮肤的非法值一律回落 default：宁可让用户回到原材质，也不要留一个
+   前端不认识的字符串（applySkin 只认 'ios'，其余全部当默认处理，
+   但库里存脏值会让"换设备后皮肤丢失"难以排查）。 */
+db.exec(`UPDATE users SET skin = 'default' WHERE skin IS NULL OR skin NOT IN ('default','ios')`)
 
 /* ---------------- 索引 ----------------
 
@@ -1212,7 +1220,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return derived.length === expected.length && timingSafeEqual(derived, expected)
 }
 
-const USER_COLS = `id, username, nickname, role, avatar, theme, onboarded, accent, is_guest AS isGuest`
+const USER_COLS = `id, username, nickname, role, avatar, theme, skin, onboarded, accent, is_guest AS isGuest`
 
 /**
  * 建号。nickname 为空时回退为账号名（兼容管理员后台建号等不带昵称的场景）
@@ -1230,7 +1238,7 @@ export async function createUser(
     .prepare(`INSERT INTO users (username, password_hash, role, nickname) VALUES (?, ?, ?, ?)`)
     .run(username, hash, role, nick)
   const id = Number(info.lastInsertRowid)
-  return { id, username, nickname: nick, role, avatar: null, theme: 'dark', onboarded: 0, accent: null, isGuest: false }
+  return { id, username, nickname: nick, role, avatar: null, theme: 'dark', skin: 'default', onboarded: 0, accent: null, isGuest: false }
 }
 
 /**
@@ -1287,7 +1295,7 @@ export async function registerUser(
     const id = Number(info.lastInsertRowid)
     db.exec('COMMIT')
     return {
-      user: { id, username, nickname: nick, role, avatar: null, theme: 'dark', onboarded: 0, accent: null, isGuest: false },
+      user: { id, username, nickname: nick, role, avatar: null, theme: 'dark', skin: 'default', onboarded: 0, accent: null, isGuest: false },
       wasFirst
     }
   } catch (err) {
@@ -1327,7 +1335,7 @@ export function createGuestUser(): User {
   const id = Number(info.lastInsertRowid)
   return {
     id, username, nickname: '游客', role: 'user',
-    avatar: null, theme: 'dark', onboarded: 0, accent: null, isGuest: true
+    avatar: null, theme: 'dark', skin: 'default', onboarded: 0, accent: null, isGuest: true
   }
 }
 
@@ -1679,7 +1687,7 @@ export function getDisplayName(id: number): string {
 /** 更新昵称 / 头像 / 主题，只更新传入的字段 */
 export function updateProfile(
   userId: number,
-  patch: { nickname?: string; avatar?: string | null; theme?: ThemeMode; accent?: string | null }
+  patch: { nickname?: string; avatar?: string | null; theme?: ThemeMode; skin?: SkinMode; accent?: string | null }
 ): User {
   const sets: string[] = []
   const params: (string | number | null)[] = []
@@ -1694,6 +1702,10 @@ export function updateProfile(
   if (patch.theme !== undefined) {
     sets.push('theme = ?')
     params.push(patch.theme)
+  }
+  if (patch.skin !== undefined) {
+    sets.push('skin = ?')
+    params.push(patch.skin)
   }
   if (patch.accent !== undefined) {
     sets.push('accent = ?')
@@ -2314,7 +2326,7 @@ export function getSessionUser(token: string): (User & { token: string }) | null
   const nowIso = new Date(now).toISOString()
 
   stmtGetSessionUser ??= db.prepare(
-    `SELECT u.id, u.username, u.nickname, u.role, '' AS avatar, u.theme, u.onboarded, u.accent,
+    `SELECT u.id, u.username, u.nickname, u.role, '' AS avatar, u.theme, u.skin, u.onboarded, u.accent,
             u.is_guest AS isGuest, s.token, s.expires_at AS expiresAt
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ? AND s.expires_at > ?`

@@ -1,0 +1,15 @@
+PRODUCT_NAME = 交大小助手
+BUNDLE_ID = com.bjtu.helper.native
+TEAM_ID = 
+
+// Login credentials require a signed app with working Keychain access.
+CODE_SIGNING_ALLOWED = YES
+CODE_SIGNING_REQUIRED = YES
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM = $(TEAM_ID)
+
+IPHONEOS_DEPLOYMENT_TARGET = 18.0
+SWIFT_VERSION = 5.0
+
+FRAMEWORK_SEARCH_PATHS = $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+OTHER_LDFLAGS = $(inherited) -framework BJTUShared -lsqlite3

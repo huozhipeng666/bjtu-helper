@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { MyFeedbackStats, ThemeMode, User } from '../types'
+import type { MyFeedbackStats, SkinMode, ThemeMode, User } from '../types'
 import {
   getCalendarToken, getMyFeedbackStats, getTasks, getUnreadMessageCount,
   regenerateCalendarToken, updateProfile
 } from '../api'
 import { compressAvatar, initialOf } from '../lib/avatar'
-import { ACCENT_PRESETS } from '../lib/theme'
+import { ACCENT_PRESETS, SKIN_PRESETS } from '../lib/theme'
 import { useBackStep } from '../lib/back'
 import { FEEDBACK_STATUS_LABEL } from '../constants'
 import {
@@ -188,6 +188,17 @@ export default function ProfileView({
       onSaved(u)
     } catch (e) {
       setErr(e instanceof Error ? e.message : '主题保存失败')
+    }
+  }
+
+  /** 切换主题皮肤（材质风格），跟随账号保存 */
+  async function handleSkin(mode: SkinMode) {
+    setErr('')
+    try {
+      const { user: u } = await updateProfile({ skin: mode })
+      onSaved(u)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : '皮肤保存失败')
     }
   }
 
@@ -586,6 +597,27 @@ export default function ProfileView({
                 aria-label={`主题色：${a.label}`}
                 aria-pressed={current === String(a.h)}
               />
+            )
+          })}
+        </div>
+
+        {/* 主题风格（材质）：与上面的深浅色**正交**，两者自由组合。
+            选 iOS 只是换材质，不会改动用户已经选好的深色/浅色偏好。 */}
+        <div className="field-label" style={{ marginTop: 14 }}>主题风格</div>
+        <div className="theme-seg" role="radiogroup" aria-label="主题风格">
+          {SKIN_PRESETS.map((o) => {
+            const active = (user.skin ?? 'default') === o.mode
+            return (
+              <button
+                key={o.mode}
+                type="button"
+                className={`theme-opt theme-opt--text${active ? ' active' : ''}`}
+                onClick={() => void handleSkin(o.mode)}
+                title={o.hint}
+                aria-pressed={active}
+              >
+                <span>{o.label}</span>
+              </button>
             )
           })}
         </div>

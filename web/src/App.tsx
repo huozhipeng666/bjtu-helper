@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Course, CourseEvaluationsResponse, Grade, Settings, Task, ThemeMode, User } from './types'
+import type { Course, CourseEvaluationsResponse, Grade, Settings, SkinMode, Task, ThemeMode, User } from './types'
 import {
   clearToken, getSettings, logout, markOnboarded, me, setToken, getUnreadMessageCount,
   ensureGuestSession, getGuestPending, claimGuest, getHome, getTasks,
@@ -17,7 +17,8 @@ import NavBar from './components/NavBar'
    不会有"点了没反应"的空窗。 */
 import { ScheduleSkeleton, TaskListSkeleton, HomeSkeleton } from './components/Skeleton'
 import { useBackStep, armRootBackGuard, useEdgeSwipeBack, consumeInternalPop } from './lib/back'
-import { applyAccent, applyTheme, storeAccent, storeTheme, watchSystemTheme, readStoredTheme, DEFAULT_ACCENT } from './lib/theme'
+import { applyAccent, applySkin, applyGlassCapability, storeAccent, storeSkin, applyTheme, storeTheme, watchSystemTheme, readStoredTheme, readStoredSkin, DEFAULT_ACCENT } from './lib/theme'
+import { mountGlassRefract } from './lib/glassRefract'
 import { initialOf } from './lib/avatar'
 import { IconGrid, IconHome, IconList, IconSchedule } from './icons'
 import { useOnlineStatus, useOfflineCapable, onServiceWorkerUpdate } from './lib/pwa'
@@ -669,6 +670,21 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
+  /* 快捷专注导航：lib/focusTimer 的 startFocusFrom 只发 focus-intent 事件，
+     由这里统一切页。为什么不让调用方直接改 hash —— TaskDetailModal 关闭时
+     useBackStep 会 history.back() 并标记"内部回退"，那次真正的 hash 跳转会被
+     连坐跳过，表现为点了按钮没反应（详见 focusTimer.ts 里 startFocusFrom 注释）。
+     状态是权威，hash 由上面的 desiredHashRef effect 自动镜像成 #/apps/focus。 */
+  useEffect(() => {
+    const onFocusIntent = () => {
+      setShowProfile(false)
+      setTab('apps')
+      setAppPage('focus')
+    }
+    window.addEventListener('focus-intent', onFocusIntent)
+    return () => window.removeEventListener('focus-intent', onFocusIntent)
+  }, [])
+
   /* 启动流程（2026-10-04 起未登录也能用）：
        有 token → me() 校验
          ├─ 成功 → 正常进入（游客 token 也走这条，user.isGuest 决定界面差异）
@@ -1140,13 +1156,35 @@ export default function App() {
     }
   }
 
-  /** 深浅色 + 自选主题色一起落地（登录 / 资料保存后调用） */
+  /** 把皮肤偏好落到页面并持久化（与 applyThemePref 同构，没有系统监听这一层） */
+  function applySkinPref(mode: SkinMode) {
+    applySkin(mode)
+    storeSkin(mode)
+    /* 低端机降级标记只在 iOS 皮肤下有意义；顺手打上，切回默认皮肤时留着也无害
+       （CSS 里所有降级选择器都同时要求 [data-skin='ios']） */
+    if (mode === 'ios') applyGlassCapability()
+  }
+
+  /** 深浅色 + 皮肤 + 自选主题色一起落地（登录 / 资料保存后调用） */
   function applyUserAppearance(u: User) {
     applyThemePref(u.theme)
+    applySkinPref(u.skin ?? 'default')
     const accent = u.accent && u.accent !== '' ? u.accent : DEFAULT_ACCENT
     applyAccent(accent)
     storeAccent(accent)
   }
+
+  /* 真折射增强（Chromium 专属，默认关闭）：皮肤切到 iOS 且被**显式开启**时才挂载。
+     挂在 App 层而不是 NavBar 里，是为了让它跟皮肤生命周期绑定 ——
+     切回默认皮肤立刻卸载，不留 SVG 节点、不留 ResizeObserver。
+
+     依赖 user?.skin 而不是只跑一次：换账号/切皮肤都要重新判定。
+     读 localStorage 而不是读 user.skin，是为了覆盖"游客态但本地选了 iOS"的情况
+     （游客没有服务端 skin 字段，皮肤只存在本地）。 */
+  useEffect(() => {
+    if (readStoredSkin() !== 'ios') return
+    return mountGlassRefract()
+  }, [user?.skin])
 
   /** 个人中心保存资料（昵称/头像/主题）后回写顶部状态 */
   function handleProfileSaved(u: User) {
@@ -1198,6 +1236,10 @@ export default function App() {
        总开关偏好（enabled）刻意保留 —— 同一台手机换自己的另一个账号登录时，
        下次刷新会按新数据重排，不必让用户再点一次开关。 */
     cancelAllNotifications()
+    /* 皮肤同属「上一个人的视觉残留」：不清的话，登出后的游客页会继续用上一位
+       用户的玻璃材质，直到新用户登录才被 applyUserAppearance 纠正。
+       写回 localStorage 也一并做掉，下次冷启动的首屏就是默认材质，不会闪。 */
+    applySkinPref('default')
     setUser(null)
     setSettings(null)
     setFabReviewOpen(false)

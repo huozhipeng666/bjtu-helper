@@ -225,6 +225,16 @@ export const APP_ENTRIES: AppEntry[] = [
     status: 'ready',
     needLogin: true,
     external: true
+  },
+  /* 专注计时（第一批）：纯本地功能，不需要登录、不依赖教务数据。
+     图标复用 calendar 的时钟语义，不新造一套 SVG。 */
+  {
+    id: 'focus',
+    title: '专注计时',
+    subtitle: '番茄钟、防息屏与本机打卡统计',
+    category: 'tool',
+    icon: 'focus',
+    status: 'ready'
   }
 ]
 

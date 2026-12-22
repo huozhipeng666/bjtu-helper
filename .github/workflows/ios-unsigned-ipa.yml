@@ -1,0 +1,247 @@
+# iOS 未签名 IPA（侧载用）—— 在 GitHub 托管的 macOS 27 + Xcode 27 镜像上云端打包。
+#
+# 为什么需要云端：Kotlin/Native 的 iOS 目标（iosArm64）与 xcodebuild 只能在 macOS 上运行，
+# Windows 开发机无法产出 .ipa。本工作流照搬 MIT 上游
+# JasonZhang1225/BJTUselfService-KMP-Refreshed 的 iOS 打包步骤（Kotlin 框架链接 + xcodebuild
+# + ad-hoc 签名 + Payload zip），产物是未签名的 .ipa：
+#   · 用 SideStore / Sideloadly / AltStore 等工具用你自己的 Apple ID 自签后安装（免费账号 7 天有效）；
+#   · 也可以下载后在 Mac 的 Xcode 里用开发证书重签。
+#
+# 用法：仓库推到 GitHub（公开仓库可直接用 xcode-27 托管镜像）→ Actions → "iOS unsigned IPA" → Run workflow。
+# 产物在该次运行页面底部的 Artifacts（ios-unsigned-ipa）。
+#
+# 注意：第一版 iOS 只包含 shared 的公共页面（上游全套 + 交大小助手在 commonMain 里做的改动）；
+# :ddl 模块（DDL / 新首页 / 新课表 / 课程评价，Room + AndroidX Compose）是 Android 专属，不包含在 iOS 版里。
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "ios-*"
+
+concurrency:
+  group: ios-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # 打包时间戳与 Gradle / JVM 统一用北京时间。
+  TZ: Asia/Shanghai
+  JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Shanghai
+  # daemon off：每个 job 只构建一次；重试参数抵消托管 runner 的出网抖动（同上游）。
+  GRADLE_OPTS: >-
+    -Dorg.gradle.daemon=false
+    -Dorg.gradle.internal.repository.max.retries=5
+    -Dorg.gradle.internal.repository.initial.backoff=500
+  BJTU_PACKAGE_BUILD_ID: ${{ github.run_number }}.${{ github.run_attempt }}
+  BJTU_BUILD_ID_IN_APP_BUNDLE: "true"
+
+jobs:
+  ios:
+    name: iOS sideload IPA
+    # GitHub 托管镜像：macOS 27 + Xcode 27（默认 27.1，含 iPhoneOS 27 SDK）。
+    # 上游 iosApp 的 Swift 代码用了 iOS 27.1 API（axisBehavior 等），必须 Xcode 27.1+。
+    runs-on: xcode-27
+    # Kotlin/Native 冷编译约 37 分钟（上游记录），首次运行预留充足时间。
+    timeout-minutes: 170
+    defaults:
+      run:
+        working-directory: android-native
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
+
+      - name: Restore Gradle distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/wrapper/dists
+          key: gradle-dist-${{ runner.os }}-${{ hashFiles('android-native/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/transforms-*
+            ~/.gradle/caches/*/scripts
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('android-native/**/*.gradle.kts', 'android-native/**/gradle.properties', 'android-native/gradle/libs.versions.toml', 'android-native/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+
+      - name: Restore Gradle build cache
+        id: ios-build-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-cache-ios-arm64-${{ github.sha }}
+          restore-keys: |
+            gradle-build-cache-ios-arm64-
+
+      - name: Restore Kotlin/Native dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan/dependencies
+          key: konan-deps-${{ runner.os }}-${{ hashFiles('android-native/gradle/libs.versions.toml', 'android-native/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            konan-deps-${{ runner.os }}-
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Select Xcode 27.1+
+        run: |
+          ls /Applications | grep -i xcode || true
+          SELECTED=""
+          # 与上游一致优先 27.1（上游验证过的默认），其次 27.1 beta / 27.2 / 27.2 beta，最后退回镜像默认 Xcode.app。
+          for path in \
+            /Applications/Xcode_27.1.app \
+            /Applications/Xcode_27.1_beta.app \
+            /Applications/Xcode_27.2.app \
+            /Applications/Xcode_27.2_beta.app \
+            /Applications/Xcode.app
+          do
+            if [ -d "$path/Contents/Developer" ]; then
+              SELECTED="$path"
+              break
+            fi
+          done
+          if [ -z "$SELECTED" ]; then
+            echo "::error::找不到 Xcode 27.1+（需要 iPhoneOS 27.1 SDK），当前 runner 镜像不满足要求"
+            ls -d /Applications/Xcode* || true
+            exit 1
+          fi
+          sudo xcode-select -s "$SELECTED/Contents/Developer"
+          xcodebuild -version
+          SDK="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iphoneos SDK=$SDK"
+          python3 - "$SDK" <<'PY'
+          import sys
+          sdk = sys.argv[1]
+          parts = [int(p) for p in sdk.split(".")[:2]]
+          if parts < [27, 1]:
+              print(f"Need iPhoneOS SDK >= 27.1, got {sdk}", file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Check dependency endpoints
+        run: |
+          for url in \
+            https://dl.google.com/dl/android/maven2/ \
+            https://repo.maven.apache.org/maven2/ \
+            https://download.jetbrains.com/
+          do
+            for attempt in 1 2 3; do
+              code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)"
+              if [ "$code" != "000" ]; then
+                echo "$url -> $code"
+                break
+              fi
+              if [ "$attempt" = "3" ]; then
+                echo "无法访问 $url（runner 出网故障，重跑即可）"
+                exit 1
+              fi
+              sleep $((attempt * 5))
+            done
+          done
+
+      - name: Report build caches
+        run: |
+          du -sh ~/.konan ~/.konan/dependencies ~/.gradle/caches 2>/dev/null || true
+          ls -d ~/.konan/kotlin-native-prebuilt-* 2>/dev/null || echo "no kotlin-native-prebuilt under ~/.konan"
+          echo "Android SDK: ${ANDROID_HOME:-<未设置>}"
+
+      - name: Configure Gradle memory for iOS packaging
+        run: |
+          echo "Runner memory (bytes): $(sysctl -n hw.memsize)"
+          # Kotlin/Native 在 Gradle JVM 里链接框架；xcodebuild 里的 Gradle 调用共享这份设置，单 worker 省内存。
+          printf 'GRADLE_OPTS=%s -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" -Dorg.gradle.workers.max=1\n' \
+            "$GRADLE_OPTS" >> "$GITHUB_ENV"
+
+      # 先单独链接一次 iosArm64 框架：既让 xcodebuild 里的 embedAndSignAppleFrameworkForXcode 变成增量，
+      # 又能在超时时明确区分「Kotlin 框架编译慢」和「xcodebuild 阶段卡住」。
+      - name: Build Kotlin framework (iosArm64 Release)
+        timeout-minutes: 75
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME }}
+        run: |
+          chmod +x ./gradlew
+          bash scripts/run-with-heartbeat.sh "gradle :shared:linkReleaseFrameworkIosArm64" \
+            ./gradlew ":shared:linkReleaseFrameworkIosArm64" --console=plain --no-configuration-cache --stacktrace
+
+      - name: Save iOS Gradle build cache
+        if: steps.ios-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: ${{ steps.ios-build-cache.outputs.cache-primary-key }}
+
+      - name: Build unsigned iOS app
+        timeout-minutes: 65
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME }}
+        run: |
+          chmod +x ./gradlew
+          # 框架已在上一步链接完成，这里只做 Xcode 侧编译（Xcode 沙盒脚本阶段会再调一次增量 Gradle）。
+          bash scripts/run-with-heartbeat.sh "xcodebuild iosApp" \
+            xcodebuild \
+              -project iosApp/iosApp.xcodeproj \
+              -scheme iosApp \
+              -configuration Release \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath iosApp/DerivedData \
+              -showBuildTimingSummary \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build
+
+      - name: Package IPA
+        id: artifact
+        run: |
+          APP="$(find "iosApp/DerivedData/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)"
+          test -d "$APP"
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")"
+          DISPLAY_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist")"
+          echo "app=$APP version=$VERSION display=$DISPLAY_NAME"
+          test -n "$VERSION"
+          NAME="交大小助手-${VERSION}-build${BJTU_PACKAGE_BUILD_ID}-iOS-unsigned.ipa"
+          rm -rf ipa-stage
+          mkdir -p ipa-stage/Payload
+          # 中文产品名（交大小助手.app / 交大小助手 可执行文件）改成 ASCII 包名，避免侧载工具 / 签名脚本处理中文路径出问题。
+          APP_NAME="BJTUHelper.app"
+          cp -R "$APP" "ipa-stage/Payload/$APP_NAME"
+          EXEC_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")"
+          mv "ipa-stage/Payload/$APP_NAME/$EXEC_NAME" "ipa-stage/Payload/$APP_NAME/BJTUHelper"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable BJTUHelper' "ipa-stage/Payload/$APP_NAME/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :BJTUPackageBuildID string $BJTU_PACKAGE_BUILD_ID" "ipa-stage/Payload/$APP_NAME/Info.plist" || \
+            /usr/libexec/PlistBuddy -c "Set :BJTUPackageBuildID $BJTU_PACKAGE_BUILD_ID" "ipa-stage/Payload/$APP_NAME/Info.plist"
+          # Ad-hoc 签名保留 entitlements，方便 SideStore 发现并重签；这不是可在真机直接安装的 Apple 签名。
+          bash scripts/sign-ios-sideload-app.sh "ipa-stage/Payload/$APP_NAME"
+          # 统一文件时间（ZIP 的 DOS 时间戳无时区；-X 不写额外 UTC 时间戳）。
+          STAMP="$(date +%Y%m%d%H%M.%S)"
+          find ipa-stage -exec touch -h -t "$STAMP" {} +
+          codesign --verify --deep --strict "ipa-stage/Payload/$APP_NAME"
+          (cd ipa-stage && zip -qry -X "../$NAME" Payload)
+          unzip -tq "$NAME"
+          touch -t "$STAMP" "$NAME"
+          echo "Packaged at $(date '+%Y-%m-%d %H:%M:%S %z') (Asia/Shanghai)"
+          python3 scripts/stage-actions-artifact.py "$NAME"
+          echo "file=$NAME" >> "$GITHUB_OUTPUT"
+          ls -lh "$NAME"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-ipa
+          path: android-native/artifact-upload/${{ steps.artifact.outputs.file }}
+          if-no-files-found: error

@@ -7,7 +7,7 @@
  *
  * 「跟随系统」不是静态值：系统会随时切换，所以要监听 prefers-color-scheme 变化并重新落地。
  */
-import type { ResolvedTheme, ThemeMode } from '../types'
+import type { ResolvedTheme, SkinMode, ThemeMode } from '../types'
 
 export const THEME_KEY = 'bjtu-theme'
 
@@ -113,4 +113,77 @@ export function storeAccent(h: string): void {
 export function applyAccent(h: string): void {
   if (!isAccentHue(h)) return
   document.documentElement.style.setProperty('--accent-h', h)
+}
+
+/* ---------------- 主题皮肤（材质风格：默认 / iOS 液态玻璃） ----------------
+ *
+ * 与深浅色正交：data-theme 管"深浅"，data-skin 管"材质"，两者自由组合。
+ * 持久化同样是两条腿：localStorage 保证首屏即时生效（theme-init.js 先读），
+ * 服务端 users.skin 保证换设备不丢。
+ */
+
+export const SKIN_KEY = 'bjtu-skin'
+
+export const DEFAULT_SKIN: SkinMode = 'default'
+
+export const SKIN_PRESETS: { mode: SkinMode; label: string; hint: string }[] = [
+  { mode: 'default', label: '默认', hint: '当前的扁平材质' },
+  { mode: 'ios', label: 'iOS', hint: '液态玻璃质感，更接近系统原生' }
+]
+
+export function isSkinMode(v: unknown): v is SkinMode {
+  return v === 'default' || v === 'ios'
+}
+
+export function readStoredSkin(): SkinMode {
+  try {
+    const v = localStorage.getItem(SKIN_KEY)
+    return isSkinMode(v) ? v : DEFAULT_SKIN
+  } catch {
+    return DEFAULT_SKIN
+  }
+}
+
+export function storeSkin(mode: SkinMode): void {
+  try {
+    localStorage.setItem(SKIN_KEY, mode)
+  } catch {
+    /* 隐私模式下 localStorage 可能不可写，忽略即可 */
+  }
+}
+
+/**
+ * 把皮肤落到 <html data-skin>。
+ *
+ * default 时刻意**移除属性**而不是写 data-skin="default"：
+ * CSS 侧只有 `[data-skin='ios']` 这一个选择器，没有属性就一条规则都不命中，
+ * 等价于改造前的页面 —— 默认皮肤零新增匹配、零样式计算开销。
+ */
+export function applySkin(mode: SkinMode): void {
+  const root = document.documentElement
+  if (mode === 'ios') root.setAttribute('data-skin', 'ios')
+  else root.removeAttribute('data-skin')
+}
+
+/**
+ * 低端机判定：命中任一条就降级为「无模糊玻璃」（保留底色与描边）。
+ *
+ * 为什么宁可保守也不误伤：模糊只在滚动/合成时才有成本，而误判会让高端机
+ * 也失去玻璃质感 —— 用户花钱买的好屏幕，不该被我们的检测逻辑砍掉效果。
+ * 所以只在**明确读到低值**时降级；API 不存在（Safari 没有 deviceMemory）
+ * 一律按高端处理。
+ */
+export function isLowEndDevice(): boolean {
+  const mem = (navigator as unknown as { deviceMemory?: number }).deviceMemory
+  const cpu = navigator.hardwareConcurrency
+  if (typeof mem === 'number' && mem > 0 && mem <= 4) return true
+  if (typeof cpu === 'number' && cpu > 0 && cpu <= 4) return true
+  return false
+}
+
+/** 按设备能力给 <html> 打降级标记；只在 iOS 皮肤下才有意义，但不加判断由 CSS 决定 */
+export function applyGlassCapability(): void {
+  const root = document.documentElement
+  if (isLowEndDevice()) root.setAttribute('data-glass-lite', '')
+  else root.removeAttribute('data-glass-lite')
 }

@@ -16,7 +16,8 @@ import { useMemo } from 'react'
 import type { Course, WeekData, WeekCourse } from '../../types'
 import { daysBetween, parseISODate, toISODate, weekdayCN } from '../../lib/date'
 import { periodLabel } from '../../lib/agenda'
-import { IconClock, IconDownload, IconMapPin } from '../../icons'
+import { startFocusFrom } from '../../lib/focusTimer'
+import { IconBolt, IconClock, IconDownload, IconMapPin } from '../../icons'
 
 interface NowCardProps {
   week: WeekData
@@ -151,61 +152,81 @@ export default function NowCard({ week, now, hasAnyCourse, onOpenCourse, onGotoS
   return (
     <section className="home-section">
       <div className="home-eyebrow">此刻</div>
-      <button
-        type="button"
-        className={`card now-card now-${state.mode}`}
-        onClick={() => onOpenCourse?.(state.course)}
-        /* 已经是 <button> 了，不要再加 role/tabIndex；点整张卡等同于"看这门课" */
-        aria-label={`${ongoing ? '正在上' : '下一节'}：${state.course.name}`}
-      >
-        <div className="now-head">
-          <span className="now-tag">
-            <span className="now-dot" style={{ background: state.course.color }} />
-            {ongoing ? '正在上' : state.mode === 'next' ? '下一节' : `${state.dayLabel}第一节`}
-          </span>
-          <span className="now-when">
-            {state.course.startTime}-{state.course.endTime}
-          </span>
-        </div>
-        <div className="now-title">{state.course.name}</div>
-        <div className="now-meta">
-          {/* 右上角已经写了起止时间，这里不再重复一遍 —— 只留"第几节"（课表页的语言）
-              与地点。同一个时间在一个区块里出现两次，是旧版首页被诟病的毛病之一。 */}
-          <span>
-            <IconClock size={14} />
-            {periodLabel(state.course)}
-          </span>
-          {state.course.location && (
-            <span>
-              <IconMapPin size={14} />
-              {state.course.location}
+      {/* 结构说明（2026-12-09 改）：卡片本身是容器 div，里面 .now-main 才是
+          「看这门课」的按钮。为什么不能继续让整张卡是 <button>：
+          专注入口要落在卡片内部（挂在卡片外会像一块飘出来的标签），
+          而 HTML 不允许 <button> 嵌套 <button>。 */}
+      <div className={`card now-card now-${state.mode}`}>
+        <button
+          type="button"
+          className="now-main"
+          onClick={() => onOpenCourse?.(state.course)}
+          aria-label={`${ongoing ? '正在上' : '下一节'}：${state.course.name}`}
+        >
+          <div className="now-head">
+            <span className="now-tag">
+              <span className="now-dot" style={{ background: state.course.color }} />
+              {ongoing ? '正在上' : state.mode === 'next' ? '下一节' : `${state.dayLabel}第一节`}
             </span>
-          )}
-        </div>
-
-        {ongoing ? (
-          <>
-            <div className="now-count">
-              还剩 <b>{remainMin}</b> 分钟
-            </div>
-            <div className="now-progress" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="本节课进度">
-              <div className="now-progress-fill" style={{ width: `${pct}%` }} />
-            </div>
-          </>
-        ) : (
-          <div className="now-count">
-            {state.mode === 'next' ? (
-              startInMin >= 60 ? (
-                <>还有 <b>{Math.floor(startInMin / 60)}</b> 小时 <b>{startInMin % 60}</b> 分</>
-              ) : (
-                <>还有 <b>{startInMin}</b> 分钟</>
-              )
-            ) : (
-              <>还有 <b>{daysBetween(toISODate(now), toISODate(state.start))}</b> 天 · {state.dayLabel}</>
+            <span className="now-when">
+              {state.course.startTime}-{state.course.endTime}
+            </span>
+          </div>
+          <div className="now-title">{state.course.name}</div>
+          <div className="now-meta">
+            {/* 右上角已经写了起止时间，这里不再重复一遍 —— 只留"第几节"（课表页的语言）
+                与地点。同一个时间在一个区块里出现两次，是旧版首页被诟病的毛病之一。 */}
+            <span>
+              <IconClock size={14} />
+              {periodLabel(state.course)}
+            </span>
+            {state.course.location && (
+              <span>
+                <IconMapPin size={14} />
+                {state.course.location}
+              </span>
             )}
           </div>
-        )}
-      </button>
+
+          {ongoing ? (
+            <>
+              <div className="now-count">
+                还剩 <b>{remainMin}</b> 分钟
+              </div>
+              <div className="now-progress" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="本节课进度">
+                <div className="now-progress-fill" style={{ width: `${pct}%` }} />
+              </div>
+            </>
+          ) : (
+            <div className="now-count">
+              {state.mode === 'next' ? (
+                startInMin >= 60 ? (
+                  <>还有 <b>{Math.floor(startInMin / 60)}</b> 小时 <b>{startInMin % 60}</b> 分</>
+                ) : (
+                  <>还有 <b>{startInMin}</b> 分钟</>
+                )
+              ) : (
+                <>还有 <b>{daysBetween(toISODate(now), toISODate(state.start))}</b> 天 · {state.dayLabel}</>
+              )}
+            </div>
+          )}
+        </button>
+
+        {/* 卡片内的次要操作区：细分隔线 + 右对齐的文字按钮，视觉上属于这张卡 */}
+        <div className="now-focus-row">
+          <button
+            type="button"
+            className="now-focus-btn"
+            title="打开专注计时，以这节课为标题"
+            onClick={() =>
+              startFocusFrom({ sourceType: 'course', sourceId: state.course.id, label: state.course.name })
+            }
+          >
+            <IconBolt size={13} />
+            为这节课专注
+          </button>
+        </div>
+      </div>
     </section>
   )
 }

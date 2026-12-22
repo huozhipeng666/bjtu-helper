@@ -27,6 +27,18 @@
     if (accent && /^\d{1,3}$/.test(accent) && Number(accent) <= 359) {
       document.documentElement.style.setProperty('--accent-h', accent)
     }
+    /* 皮肤同理：必须在首次绘制前落地，否则会先闪一下默认材质再变成玻璃。
+       判据与 web/src/lib/theme.ts 的 applySkin 保持一致（两处需同步修改）。
+       低端机也在这一帧就打好降级标记 —— 否则会先模糊一帧再变实心，肉眼可见跳变。 */
+    if (localStorage.getItem('bjtu-skin') === 'ios') {
+      document.documentElement.setAttribute('data-skin', 'ios')
+      var mem = navigator.deviceMemory
+      var cpu = navigator.hardwareConcurrency
+      var lowEnd =
+        (typeof mem === 'number' && mem > 0 && mem <= 4) ||
+        (typeof cpu === 'number' && cpu > 0 && cpu <= 4)
+      if (lowEnd) document.documentElement.setAttribute('data-glass-lite', '')
+    }
   } catch (e) {
     /* localStorage 被禁用时保持默认深色 */
   }

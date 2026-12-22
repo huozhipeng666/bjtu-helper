@@ -5,7 +5,7 @@
 import type {
   ActivityLevel, AuthResponse, Course, CouplePlan, Feedback, FeedbackReply, FeedbackStats, FeedbackStatus, FeedbackType,
   MonthData, MyFeedbackStats, Overview, Period, PlanInput, Settings, ShareDetail, ShareGroupSummary,
-  StationMessage, Task, Term, ThemeMode, User, UserRole, WeekData, Exam, SemesterWeek, WeekOption,
+  StationMessage, Task, Term, ThemeMode, SkinMode, User, UserRole, WeekData, Exam, SemesterWeek, WeekOption,
   HomeworkList, DataChange, GradeList, GradeStats, Grade, GradeCourseType,
   CoursewareList, MailDetail, MailListResult,
   CourseEvaluationsResponse, TeacherEvaluationsResponse, EvaluationSort, EvaluationTargetType,
@@ -524,6 +524,8 @@ export function updateSettings(body: {
   taskTypes?: string[];
   /** CITEL 作业自动同步为 DDL；缺席 = 不动它 */
   ddlAutoSyncCitel?: boolean;
+  /** 考试冲刺卡折叠态；缺席 = 不动它 */
+  examSprintCollapsed?: boolean;
 }): Promise<Settings> {
   return request<Settings>('/api/settings', { method: 'PUT', body: JSON.stringify(body) });
 }
@@ -846,6 +848,18 @@ export function getExams(signal?: AbortSignal): Promise<Exam[]> {
   return request<Exam[]>('/api/exams', signal ? { signal } : {})
 }
 
+/**
+ * 每场考试已生成的复习任务数。
+ * JSON 对象的键天然是字符串，所以这里的 Record 用 string 键；
+ * 读的时候 `counts[exam.id]` 直接用数字索引也成立（JS 会转成字符串）。
+ */
+export function getExamReviewSummary(signal?: AbortSignal): Promise<{ counts: Record<string, number> }> {
+  return request<{ counts: Record<string, number> }>(
+    '/api/exams/review-summary',
+    signal ? { signal } : {}
+  )
+}
+
 /** 手动添加一条考试 */
 export interface ExamInput {
   courseName: string
@@ -875,6 +889,21 @@ export interface ExamToTaskResult {
 
 export function examToTask(id: number): Promise<ExamToTaskResult> {
   return request<ExamToTaskResult>(`/api/exams/${id}/to-task`, { method: 'POST' })
+}
+
+/** 复习计划：按提前天数生成/复用复习任务（幂等，重复调用不产生重复任务） */
+export interface ExamReviewPlanResult {
+  ok: boolean
+  created: number
+  reused: number
+  tasks: Task[]
+}
+
+export function createExamReviewPlan(id: number, offsets: number[]): Promise<ExamReviewPlanResult> {
+  return request<ExamReviewPlanResult>(`/api/exams/${id}/review-plan`, {
+    method: 'POST',
+    body: JSON.stringify({ offsets })
+  })
 }
 
 /** 整表覆盖导入 + 可选一键生成 DDL（createDdl=true 时为每场考试自动建一条考试任务） */
@@ -1309,6 +1338,8 @@ export interface ProfilePatch {
   /** data URL；传空字符串表示删除头像 */
   avatar?: string | null;
   theme?: ThemeMode;
+  /** 主题皮肤（材质风格），与 theme 正交 */
+  skin?: SkinMode;
   /** 自选主题色：色相数值字符串（0-359）；null = 恢复默认青绿 */
   accent?: string | null;
 }

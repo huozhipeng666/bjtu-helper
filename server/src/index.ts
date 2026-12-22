@@ -46,7 +46,8 @@ import { isBuiltinTaskType, isValidTaskType, normalizeTaskTypeList } from './tas
 import { sweepOrphanUploads } from './uploads.js'
 import {
   HttpError, getCourse, getHomeData, getMonthData, getOverview, getTask, getWeekData, listCourses, listTasks,
-  listExams, createExam, deleteExam, replaceExams, examToTask, type ExamInput
+  listExams, createExam, deleteExam, replaceExams, examToTask, applyExamReviewPlan,
+  reviewCountsByExam, type ExamInput
 } from './lib.js'
 import {
   createCouple, createShareGroup, disbandShareGroup, getCoupleGroup, getShareDetail,
@@ -196,7 +197,7 @@ function requireSession(sid: string, userId: number) {
   return s
 }
 import type {
-  Course, CourseSource, Period, Task, TaskStatus, Priority, WeekType, UserRole, User, ThemeMode, Exam, Term, SemesterWeek
+  Course, CourseSource, Period, Task, TaskStatus, Priority, WeekType, UserRole, User, ThemeMode, SkinMode, Exam, Term, SemesterWeek
 } from './types.js'
 
 const app = express()
@@ -653,6 +654,8 @@ type AuthedRequest = Request & {
     role: UserRole
     avatar: string | null
     theme: ThemeMode
+    /* 主题皮肤（材质风格）。与 theme 正交，authenticate 中间件一并挂上。 */
+    skin: SkinMode
     onboarded: number
     /* 自选主题色（色相 0-359，NULL = 默认）。authenticate 中间件会一并挂上，
        此前这里漏了该字段，导致 `tsc --noEmit` 报「accent 不存在于类型」（存量欠账）。 */
@@ -976,6 +979,7 @@ function authenticate(req: Request, res: Response, next: NextFunction): void {
        （/api/auth/me、登录/注册响应走 publicUser / findUser）。 */
     avatar: user.avatar ?? '',
     theme: user.theme,
+    skin: user.skin,
     onboarded: user.onboarded,
     accent: user.accent,
     isGuest: !!user.isGuest
@@ -1201,7 +1205,7 @@ function uid(req: Request): number {
 function publicUser(u: User): Record<string, unknown> {
   return {
     id: u.id, username: u.username, nickname: u.nickname, role: u.role,
-    avatar: u.avatar, theme: u.theme, onboarded: u.onboarded, accent: u.accent,
+    avatar: u.avatar, theme: u.theme, skin: u.skin, onboarded: u.onboarded, accent: u.accent,
     /* 游客标记：前端据此显示「游客」徽标、把导入入口换成登录引导。
        注意**不是**安全边界 —— 真正的拦截在 requireRealUser（服务端）。 */
     isGuest: !!u.isGuest
@@ -1394,6 +1398,8 @@ function takenUsernameError(ip: string): HttpError {
 }
 
 const THEMES: ThemeMode[] = ['light', 'dark', 'system']
+/** 皮肤白名单：与 web/src/lib/theme.ts 的 isSkinMode 保持一致，两处需同步修改 */
+const SKINS: SkinMode[] = ['default', 'ios']
 /** data URL 形式的头像，字符长度上限（约 300KB 二进制） */
 const AVATAR_MAX_CHARS = 400 * 1024
 
@@ -1892,7 +1898,7 @@ app.put('/api/auth/profile', authenticate, (req, res) => {
   try {
     const userId = uid(req)
     const body = (req.body ?? {}) as Record<string, unknown>
-    const patch: { nickname?: string; avatar?: string | null; theme?: ThemeMode; accent?: string | null } = {}
+    const patch: { nickname?: string; avatar?: string | null; theme?: ThemeMode; skin?: SkinMode; accent?: string | null } = {}
 
     if ('nickname' in body) {
       const n = String(body.nickname ?? '').trim()
@@ -1925,6 +1931,11 @@ app.put('/api/auth/profile', authenticate, (req, res) => {
       const t = String(body.theme) as ThemeMode
       if (!THEMES.includes(t)) throw new HttpError(400, '主题需为 light / dark / system')
       patch.theme = t
+    }
+    if ('skin' in body) {
+      const s = String(body.skin) as SkinMode
+      if (!SKINS.includes(s)) throw new HttpError(400, '皮肤需为 default / ios')
+      patch.skin = s
     }
     if ('accent' in body) {
       const raw = body.accent
@@ -2019,6 +2030,10 @@ app.put('/api/settings', authenticate, (req, res) => {
        （这是"关闭"方向的 fail-safe：宁可不自动导入，也不要在用户关掉后又被打开）。 */
     if ('ddlAutoSyncCitel' in body) {
       next = { ...next, ddlAutoSyncCitel: body.ddlAutoSyncCitel === true }
+    }
+    /* 考试冲刺卡折叠态。缺席 = 不动它；只有显式 false 才展开，脏值一律按折叠 fail-safe。 */
+    if ('examSprintCollapsed' in body) {
+      next = { ...next, examSprintCollapsed: body.examSprintCollapsed !== false }
     }
     setSettings(userId, next)
     res.json(getSettings(userId))
@@ -4183,6 +4198,21 @@ app.get('/api/exams', authenticate, (req, res) => {
   }
 })
 
+/**
+ * 复习任务计数：`{ counts: { [examId]: 已生成条数 } }`。
+ *
+ * 只读、展示用。单独开一个端点而不是塞进 GET /api/exams —— 那个接口返回的是
+ * Exam[] 纯数组，加字段就得改所有消费方（含小程序）。
+ * ⚠️ 路由必须注册在 /api/exams/:id 之前，否则 'review-summary' 会被当成 id。
+ */
+app.get('/api/exams/review-summary', authenticate, (req, res) => {
+  try {
+    res.json({ counts: reviewCountsByExam(uid(req)) })
+  } catch (err) {
+    fail(res, err)
+  }
+})
+
 /** 手动添加一条考试 */
 app.post('/api/exams', authenticate, (req, res) => {
   try {
@@ -4216,6 +4246,31 @@ app.post('/api/exams/:id/to-task', authenticate, (req, res) => {
     const r = tx(() => examToTask(userId, intParam(req.params.id)))
     if (!r) throw new HttpError(404, '考试不存在')
     res.json({ ok: true, ...r, task: getTask(userId, r.taskId) })
+  } catch (err) {
+    fail(res, err)
+  }
+})
+
+/**
+ * 复习计划：按提前天数生成/复用复习任务（第一批·功能 B）。
+ *
+ * 与「一键转 DDL」互不干涉：那个用 exams.task_id 表示考试当天，这里用
+ * ddl_import_links 的 examreview:<examId>:D-<n> 表示考前 N 天。
+ * 已存在的任务只更新 due_date，用户改过的状态/优先级/备注不动。
+ */
+app.post('/api/exams/:id/review-plan', authenticate, (req, res) => {
+  try {
+    const userId = uid(req)
+    const examId = intParam(req.params.id)
+    const body = (req.body ?? {}) as Record<string, unknown>
+    if (!Array.isArray(body.offsets) || body.offsets.length === 0) throw new HttpError(400, 'offsets 需为非空数组')
+    if (body.offsets.length > 5) throw new HttpError(400, '最多选择 5 个提前天数')
+    const offsets = [...new Set(body.offsets.map(Number))].sort((a, b) => a - b)
+    for (const n of offsets) {
+      if (!Number.isInteger(n) || n < 1 || n > 30) throw new HttpError(400, '提前天数需为 1-30 的整数')
+    }
+    const r = tx(() => applyExamReviewPlan(userId, examId, offsets))
+    res.json({ ok: true, ...r })
   } catch (err) {
     fail(res, err)
   }

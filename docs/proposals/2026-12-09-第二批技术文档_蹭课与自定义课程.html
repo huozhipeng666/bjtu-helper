@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>第二批技术文档 · 蹭课 / 自定义课程与评价闭环</title>
+<style>
+:root{--ink:#1f2430;--muted:#5b6472;--line:#d8dee8;--bg:#fff;--soft:#f5f7fa;--accent:#1a56a8}
+*{box-sizing:border-box}body{margin:0;background:var(--soft);color:var(--ink);font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.page{max-width:960px;margin:32px auto;background:var(--bg);padding:48px 56px;border:1px solid var(--line);border-radius:6px}
+h1{font-size:26px;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:20px;margin:34px 0 12px;padding-left:10px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:8px 0}ul,ol{margin:8px 0;padding-left:26px}li{margin:4px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600}tr:nth-child(even) td{background:#fafbfd}
+code{background:var(--soft);padding:1px 5px;border-radius:3px;font-family:Consolas,Monaco,monospace;font-size:13px}
+pre{background:#f6f8fb;border:1px solid var(--line);border-radius:4px;padding:14px;overflow:auto}
+pre code{background:none;padding:0}hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+strong{color:var(--accent)}
+@media print{body{background:#fff}.page{margin:0;border:0;padding:0;max-width:none}h2{page-break-after:avoid}table,pre{page-break-inside:avoid}}
+</style></head><body><div class="page"><h1>第二批技术文档 · 蹭课 / 自定义课程与评价闭环</h1>
+<p><strong>项目</strong>：bjtu-helper（交大小助手） <strong>日期</strong>：2026-12-09 <strong>依据</strong>：《2026-12-09-六功能扩展 · 技术方案》§2、§8、§9、§10 第二批 <strong>文档性质</strong>：实施级技术文档（含功能要求、实现方式、注意事项、验收口径） <strong>本批范围</strong>：蹭课课程（<code>source=&#x27;audit&#x27;</code>）、自定义课程来源选择、评价页&quot;加入课表&quot;、视觉区分与显示开关、日历导出、MIS 整表导入保护、评价资格门禁 <strong>数据库变更</strong>：<strong>无 DDL</strong>；只有 <code>courses.source</code> 新增一个取值，并修改 <code>POST /api/courses/import-replace</code> 的删除范围</p>
+<hr>
+<h2>0. 落地前必读：四处修正与一个用户决策</h2>
+<p>| # | 方案原文 | 代码事实 | 本文档决定 |</p>
+<p>|---|---|---|---|</p>
+<p>| 1 | &quot;前端表单必须支持选择具体周次，否则蹭课在非连续周会显示错&quot; | <code>CourseForm.tsx:285–300</code> <strong>已经有</strong> week-chip 精确周多选，提交 <code>weeks: sortedWeeks</code>（第 168 行） | 直接复用现有控件，不新建周次选择器；只需确认从评价页预填时周次能被正确带回 |</p>
+<p>| 2 | &quot;显示设置增加&#x27;蹭课课程&#x27;开关&quot; | 课表显示偏好是<strong>前端 localStorage</strong> 的 <code>ScheduleDisplayPrefs</code>（<code>web/src/lib/scheduleDisplay.ts:19</code>），不是后端 settings | 在 <code>ScheduleDisplayPrefs</code> 加 <code>showAudit</code>，<code>DEFAULT_DISPLAY_PREFS.showAudit = true</code>；<code>readDisplayPrefs()</code> 用 <code>o.showAudit !== false</code> 兼容老数据；<strong>不改后端</strong> |</p>
+<p>| 3 | &quot;<code>replaceCourses()</code> 和 MIS 导入必须只替换 <code>source IN (&#x27;bksy&#x27;,&#x27;aa&#x27;)</code>&quot; | <code>replaceCourses</code> 是前端 <code>api.ts:561</code> 的封装函数，真正在跑的是 <code>POST /api/courses/import-replace</code>（<code>server/src/index.ts:2207</code>），当前是<strong>无条件删当前学期全部课程</strong> | 按用户决策改造该路由的删除范围与去重规则，见 §3.6 |</p>
+<table><thead><tr><th>4</th><th>&quot;新增应用入口必须同步三处&quot;</th><th>本批不新增应用入口，蹭课入口挂在既有课程详情/教师评价弹层上</th><th>不动 <code>appRegistry.ts</code> / <code>AppEntryHost.tsx</code>；但<strong>显示开关要同步 <code>scheduleDisplay.ts</code> 的类型、默认值、读取、写入四处</strong></th></tr></thead><tbody>
+</tbody></table>
+<p><strong>用户决策（2026-12-09 确认）</strong>：MIS 整表导入时 <strong>保留 <code>manual</code> 与 <code>audit</code> 两类本地课程，并与教务新课按自然键去重</strong>，避免蹭课被同步清空、也避免同一门课显示两次。§3.6 是这一决策的完整实现口径。</p>
+<hr>
+<h2>1. 功能要求总览</h2>
+<p>| 编号 | 功能 | 用户可见要求 | 硬边界 |</p>
+<p>|---|---|---|---|</p>
+<p>| A | 蹭课课程 | 从课程/教师评价页一键把课加入自己课表；视觉可分辨（虚线边框 + &quot;蹭&quot;角标）；可被日历导出 | <strong>不获得评价资格</strong>；<code>courseCode</code> 强制为空；不进 <code>verified_enrollments</code> |</p>
+<p>| B | 自定义课程来源 | 手动建课时可选择&quot;手动添加&quot;或&quot;蹭课&quot;；编辑已有课程时来源不可改 | 编辑态禁止切换 source，避免把正式课改成蹭课造成语义污染 |</p>
+<p>| C | 显示开关 | 课表显示设置里可关掉蹭课课程，默认显示 | 偏好存本地，不新增后端字段 |</p>
+<p>| D | 导入保护 | MIS 整表导入后，蹭课与手动课程仍在，且不重复显示 | 教务课信息权威；用户手写的成绩占比/课程号不丢 |</p>
+<table><thead><tr><th>E</th><th>评价门禁</th><th>蹭课用户对未修读课程点评价仍返回 403，前端文案说明&quot;评价仅对已修读课程开放&quot;</th><th><code>eligibility</code> 由服务端算，前端不得因&quot;课表里有这门课&quot;放开评价</th></tr></thead><tbody>
+</tbody></table>
+<hr>
+<h2>2. 数据模型</h2>
+<h3>2.1 类型扩展（两处同步，无 DDL）</h3>
+<pre><code>// server/src/types.ts:162 与 web/src/types.ts:218
+export type CourseSource = &#x27;bksy&#x27; | &#x27;aa&#x27; | &#x27;photo&#x27; | &#x27;manual&#x27; | &#x27;audit&#x27;
+// audit = 用户主动加入课表、未经教务验证的蹭课课程</code></pre>
+<p><code>courses.source</code> 列由 <code>ensureCol</code> 迁移已存在（默认 <code>manual</code>），新增取值是类型/校验变更，<strong>不需要 ALTER TABLE</strong>。</p>
+<h3>2.2 为什么复用 <code>courses</code> 表而不是新建 <code>audit_courses</code></h3>
+<ul><li>周视图、月视图、冲突检测、<code>.ics</code> 导出、<code>shareImage</code> 都读 <code>courses</code>；新建表意味着这五处全部要改。</li><li><code>source</code> 的语义本来就是&quot;这门课从哪来&quot;，蹭课正是来源之一。</li><li>唯一要动的是整表导入的删除范围（§3.6），这是本批的核心改动。</li></ul>
+<h3>2.3 周次语义</h3>
+<p>沿用 <code>weeks: number[]</code> <strong>精确集合优先</strong>（<code>courseHitsWeek()</code>），<code>weekStart/weekEnd/weekType</code> 仅作兼容摘要：</p>
+<ul><li><code>CourseForm.tsx</code> 已有 week-chip 多选，提交时排序去重（第 145 行），并由全奇/全偶推导出 <code>weekType</code>（第 146–148 行）；</li><li>服务端 <code>validateCourseBody()</code>（<code>server/src/index.ts:1070–1092</code>）会再次校验周号为 1–60 的整数、非空，并重新派生摘要——前端与服务端双校验都要保留。</li></ul>
+<h3>2.4 <code>courseCode</code> 强制为空</h3>
+<p>蹭课课程没有教务课程号。服务端在 <code>validateCourseBody()</code> 里加一条：</p>
+<pre><code>if (out.source === &#x27;audit&#x27;) {
+  out.courseCode = &#x27;&#x27;
+}</code></pre>
+<p>放在 <code>if (&#x27;courseCode&#x27; in body)</code> 分支<strong>之后</strong>，确保无论前端传什么都覆盖成空串。理由：课程号参与 <code>verified_enrollments</code> 的自然键匹配，留一个用户自填的课程号可能让蹭课课程被误判为已修读。</p>
+<hr>
+<h2>3. 如何实现</h2>
+<h3>3.1 服务端校验白名单</h3>
+<p><code>server/src/index.ts:1114–1119</code> 当前白名单是 <code>bksy | aa | photo | manual</code>，且<strong>未知值静默忽略</strong>（不报错，保留默认 <code>manual</code>）。改为：</p>
+<pre><code>if (&#x27;source&#x27; in body) {
+  const src = String(body.source ?? &#x27;&#x27;).trim()
+  const ALLOWED_COURSE_SOURCE = [&#x27;bksy&#x27;, &#x27;aa&#x27;, &#x27;photo&#x27;, &#x27;manual&#x27;, &#x27;audit&#x27;] as const
+  if ((ALLOWED_COURSE_SOURCE as readonly string[]).includes(src)) {
+    out.source = src as CourseSource
+  } else {
+    throw new HttpError(400, &#x27;source 非法&#x27;)
+  }
+}</code></pre>
+<p><strong>为什么从静默忽略改成显式 400</strong>：方案要求&quot;服务端接受 audit、拒绝未知 source&quot;。静默回落成 <code>manual</code> 会让一个拼错来源的客户端写出看起来正常的课程，排查时完全看不出问题。改 400 对现有调用方无影响（它们只传四个合法值）。</p>
+<h3>3.2 课程表单：来源选择与编辑约束</h3>
+<p><strong>新增来源选择</strong>：<code>web/src/components/CourseForm.tsx</code> 在表单顶部加一组 radio/segmented：</p>
+<ul><li><code>手动添加</code> → <code>source: &#x27;manual&#x27;</code>（默认）</li><li><code>蹭课</code> → <code>source: &#x27;audit&#x27;</code></li></ul>
+<p>在 <code>handleSubmit</code> 的 body 里带上 <code>source</code>（第 160 行附近）。</p>
+<p><strong>编辑态硬约束</strong>：</p>
+<pre><code>const source = initial?.source ?? selectedSource   // 编辑时忽略用户选择
+if (!initial) body.source = selectedSource          // 编辑时不传 source</code></pre>
+<p>理由：把一门教务课改成 <code>audit</code>，会让它在下次导入时被当成&quot;本地课程&quot;保留下来，同时失去评价凭证语义；反过来把蹭课改成正式来源更危险。来源是不可变属性，只允许在创建时确定。UI 上编辑态直接把来源选择置灰并显示当前值。</p>
+<p><strong>错误文案</strong>：来源切换时提示&quot;蹭课课程不会计入已修读，不能用于课程评价&quot;，避免用户误以为加进课表就等于修读。</p>
+<h3>3.3 评价页&quot;加入课表（蹭课）&quot;按钮</h3>
+<p>| 文件 | 改动 |</p>
+<table><thead><tr><th>---</th><th>---</th></tr></thead><tbody>
+<tr><td><code>web/src/components/TeacherReviewsModal.tsx</code></td><td>教师课程列表每项右侧加同样按钮</td></tr>
+</tbody></table>
+<p><strong>预填参数</strong>：从评价页打开 <code>CourseForm</code> 时传入 <code>{ name, teacher, source: &#x27;audit&#x27;, term }</code>。</p>
+<ul><li><code>term</code> 用当前 <code>settings.currentTermId</code>；</li><li><strong>周次不要从评价数据里猜</strong>——评价体系没有周次信息。让用户自己选，否则会写出一门&quot;周次全 1–16&quot;但实际根本不对的课；</li><li>课程号一律不预填（§2.4）。</li></ul>
+<p><strong>防重复</strong>：打开按钮前用 <code>courses.some(c =&gt; c.source === &#x27;audit&#x27; &amp;&amp; c.name === subject.name &amp;&amp; c.teacher === subject.teacher)</code> 判断；服务端不做去重（课名+教师相同仍可能是不同学期/不同节次），前端只做&quot;已加入&quot;的友好提示，不强行拦截。</p>
+<h3>3.4 视觉区分与显示开关</h3>
+<p><strong><code>web/src/components/WeekGrid.tsx</code></strong>：</p>
+<ul><li><code>source === &#x27;audit&#x27;</code> 的课程用虚线边框 + 左上角&quot;蹭&quot;角标；</li><li><code>inactiveCourses</code>（不在当前学期的课程）同样处理，避免状态叠加后认不出来。</li></ul>
+<p><strong><code>web/src/lib/scheduleDisplay.ts</code></strong>（四处同步）：</p>
+<p>| 位置 | 改动 |</p>
+<p>|---|---|</p>
+<p>| <code>ScheduleDisplayPrefs</code> 接口（第 19 行） | 加 <code>showAudit: boolean</code> |</p>
+<p>| <code>DEFAULT_DISPLAY_PREFS</code>（第 52 行） | <code>showAudit: true</code> |</p>
+<p>| <code>readDisplayPrefs()</code>（第 80 行） | <code>showAudit: o.showAudit !== false</code>（老数据没有该键 → 默认显示） |</p>
+<table><thead><tr><th><code>writeDisplayPrefs()</code>（第 105 行）</th><th>原样写入整个对象即可，无需特判</th></tr></thead><tbody>
+</tbody></table>
+<p><code>web/src/components/ScheduleDisplaySheet.tsx</code> 增加&quot;蹭课课程&quot;开关，绑定 <code>showAudit</code>。关掉时 WeekGrid 直接过滤掉 <code>source === &#x27;audit&#x27;</code> 的渲染项，<strong>不删除数据</strong>。</p>
+<h3>3.5 日历导出</h3>
+<p><code>web/src/lib/icsExport.ts</code>：蹭课课程的 <code>SUMMARY</code> 前加&quot;蹭课&quot;前缀，例如 <code>SUMMARY:蹭课-高等数学</code>。</p>
+<ul><li>不与其他课程合并（蹭课是独立事件）；</li><li><code>DESCRIPTION</code> 里写明&quot;未经教务验证的蹭课&quot;，让订阅者知道来源；</li><li>导出时同样尊重 <code>showAudit</code> 开关？<strong>不尊重</strong>——显示开关只影响屏幕渲染，导出是数据快照，用户关掉显示不等于不想导出。这个区别要在 UI 上说明。</li></ul>
+<h3>3.6 MIS 整表导入保护（本批核心）</h3>
+<p><strong>现状</strong>（<code>server/src/index.ts:2235–2292</code>）：</p>
+<pre><code>prevAnnotations 抓取（课名+星期+起止节次+周集合 → grading_policy/course_code）
+BEGIN IMMEDIATE
+  DELETE FROM courses WHERE user_id=? AND (term=? OR term IS NULL)   ← 无条件全删
+  INSERT 所有本次解析的课程
+COMMIT</code></pre>
+<p>后果：用户手动加的课、蹭课、拍照识别导入的课，每次同步教务课表都会被静默清空。</p>
+<p><strong>改造后</strong>（按用户决策：保留 manual/audit，并去重）：</p>
+<ol><li><strong>事务外</strong>先读本地保留行：</li></ol>
+<pre><code>SELECT id, name, day_of_week, start_period, end_period, weeks,
+       source, grading_policy, course_code, teacher, location, credits,
+       week_start, week_end, week_type, color, term
+FROM courses
+WHERE user_id = ? AND (term = ? OR term IS NULL)
+  AND source IN (&#x27;manual&#x27;, &#x27;audit&#x27;)</code></pre>
+<p>按自然键建索引：</p>
+<pre><code>courseKey = `${name}|${day_of_week}|${start_period}|${end_period}|${weeks ?? &#x27;&#x27;}`</code></pre>
+<p>口径与现有 <code>prevAnnotations</code> 完全一致（第 2261 行），不要另造一套。</p>
+<ol><li><strong>事务内</strong>收窄删除范围：</li></ol>
+<pre><code>DELETE FROM courses
+WHERE user_id = ? AND (term = ? OR term IS NULL)
+  AND source IN (&#x27;bksy&#x27;, &#x27;aa&#x27;, &#x27;photo&#x27;)</code></pre>
+<p><code>manual</code> / <code>audit</code> 行<strong>不删</strong>，id 保持不变（<code>tasks.course_id</code> 等外键引用不会断链）。</p>
+<ol><li>对每条本次解析的课程 <code>c</code>：</li></ol>
+<pre><code>key = courseKey(c)
+local = keptByKey.get(key)
+
+if (local?.source === &#x27;manual&#x27;) {
+  // 教务已有同一门课：更新权威字段，保留用户备注与 source
+  UPDATE courses SET teacher=?, location=?, credits=?, weeks=?,
+         week_start=?, week_end=?, week_type=?, term=?
+   WHERE id = local.id AND user_id=?
+  // 不更新 grading_policy / course_code / source / color
+  // 不再 INSERT 这条新课
+} else if (local?.source === &#x27;audit&#x27;) {
+  // 用户蹭的课已成为正式修读课：删掉蹭课标记
+  // 删除前检查 tasks.course_id / share 等引用，按 db.ts 外键行为置 NULL 或迁移
+  DELETE FROM courses WHERE id = local.id AND user_id=?
+  // 同样不再 INSERT 这条新课（教务数据本身就是权威）
+} else {
+  INSERT ...（现有逻辑，source 由前端传 bksy/aa/photo）
+}</code></pre>
+<ol><li><code>prevAnnotations</code> 机制<strong>保留</strong>：它服务于被删的 <code>bksy</code>/<code>aa</code>/<code>photo</code> 行，仍按自然键回填用户手写的成绩占比与课程号。<code>manual</code> 行不被删，其 <code>grading_policy</code>/<code>course_code</code> 天然保留，不需要走回填。</li></ol>
+<ol><li><code>deleted</code> 计数 = 删除的教务来源行数 + 删除的重复 <code>audit</code> 行数；对前端 <code>ReplaceCoursesResult.deleted</code> 的语义不破裂。</li></ol>
+<p><strong>为什么这样设计</strong>：</p>
+<ul><li>只删&quot;整表来源&quot;（<code>bksy</code>/<code>aa</code>/<code>photo</code>），本地课 id 不动，避免外键断链；</li><li>教务课信息（教师、教室、学分、精确周次）更新到本地行，避免&quot;用户手动课挡住了教务更新&quot;；</li><li>用户手写的 <code>gradingPolicy</code>、<code>courseCode</code>、颜色保留，符合现有 <code>prevAnnotations</code> 的产品意图；</li><li><code>audit</code> 与正式课重合时删掉蹭课标记，语义正确（已经是正式课了，不需要再蹭）。</li></ul>
+<p><strong>注意事项</strong>：</p>
+<ul><li>自然键不含 <code>teacher</code> / <code>location</code>：老师换了、教室换了，自然键不变 → 走 UPDATE 更新权威字段，正是想要的效果。</li><li>自然键含 <code>weeks</code> 原始 JSON：教务周次格式变化会导致 key 不匹配，产生一条重复课。这是既有 <code>prevAnnotations</code> 的口径，本次不扩大改动范围；如发现该问题，单独修 <code>courseKey</code> 归一化。</li><li><strong>事务边界</strong>：<code>res.json()</code> 必须留在 try/catch <strong>之外</strong>（第 2269 行已有注释，照抄现有模式），否则响应失败会对已提交事务执行 ROLLBACK。</li><li><strong>不要嵌套 <code>tx()</code></strong>：这里用 <code>BEGIN IMMEDIATE</code> 手写事务，调用方不要再包 <code>tx()</code>。</li></ul>
+<h3>3.7 已知保留问题：<code>photo</code> 不在保留列表</h3>
+<p>你的决策明确的是&quot;保留 manual/audit&quot;。<strong><code>photo</code>（拍照识别导入）目前仍会被整表替换清除</strong>——这与现状一致，本批不改变。</p>
+<p>如果后续希望把 <code>photo</code> 也纳入保留，只需在 §3.6 第 1 步的 <code>source IN (...)</code> 与第 2 步的删除集合里各加一个值，去重规则照用。这个扩展<strong>不在第二批范围内</strong>，需要你确认后再做。</p>
+<hr>
+<h2>4. 评价闭环：资格门禁不可放开</h2>
+<h3>4.1 正确语义</h3>
+<pre><code>看评价 → 发现感兴趣的课 → 加入课表（蹭） → 上完课想评价
+                                  ↓
+                   评价资格仍由 verified_enrollments 决定
+                                  ↓
+            没修读 → 提示&quot;评价仅对已修读课程开放&quot;</code></pre>
+<p>&quot;闭环&quot;不是&quot;蹭课后能评价&quot;，而是&quot;评价帮助发现课程，评价资格不受影响&quot;。</p>
+<h3>4.2 为什么蹭课天然拿不到资格</h3>
+<p><code>issueVerifiedEnrollmentsFromSchedule()</code> 的调用点在 <code>server/src/index.ts:2954</code>（<code>&#x27;aa&#x27;</code>）和 <code>:2994</code>（<code>&#x27;bksy&#x27;</code>）——它只从 <strong>MIS/BKSY 抓取返回的课程数组</strong>签发凭证，<strong>不读 <code>courses</code> 表</strong>。因此：</p>
+<ul><li>用户通过 <code>POST /api/courses</code> 创建的 <code>audit</code> 课程不会进入凭证表；</li><li><code>CourseDetailModal</code> 已有的 <code>eligibility</code> 字段由服务端计算，继续作为唯一权威；</li><li>前端<strong>不得</strong>因为&quot;我课表里这门课&quot;就放开评价按钮。</li></ul>
+<h3>4.3 必须钉死的单测</h3>
+<ol><li>创建 <code>source=&#x27;audit&#x27;</code> 课程后，<code>GET /api/evaluations/...</code> 的 <code>eligibility.verified</code> 仍为 <code>false</code>；</li><li>对该课程提交评价 → 服务端返回 <strong>403</strong>；</li><li>评价接口的错误文案不回显用户输入；</li><li>前端在 <code>eligibility.verified === false</code> 时，评价按钮禁用并给出&quot;评价仅对已修读课程开放&quot;提示。</li></ol>
+<hr>
+<h2>5. 接口清单</h2>
+<p>| 方法 | 路径 | 认证 | 说明 |</p>
+<table><thead><tr><th>---</th><th>---</th><th>---</th><th>---</th></tr></thead><tbody>
+<tr><td>POST</td><td><code>/api/courses/import-replace</code></td><td><code>authenticate</code></td><td>修改删除范围 + 去重（§3.6），是前端 <code>replaceCourses()</code> 的真实调用</td></tr>
+</tbody></table>
+<p>无其它新增接口。所有错误走 <code>fail(res, err)</code>，<code>HttpError</code> 从 <code>lib.ts</code> 引入。</p>
+<hr>
+<h2>6. 文件改动清单</h2>
+<p>| 文件 | 类型 | 改动 |</p>
+<table><thead><tr><th>---</th><th>---</th><th>---</th></tr></thead><tbody>
+<tr><td><code>server/src/index.ts:1114</code></td><td>改</td><td>source 白名单 + 400 + audit 课程号置空</td></tr>
+<tr><td><code>server/src/index.ts:2207–2302</code></td><td>改</td><td>整表导入的保留与去重（§3.6）</td></tr>
+<tr><td><code>web/src/components/CourseForm.tsx</code></td><td>改</td><td>来源选择、body 带 source、编辑态锁定来源</td></tr>
+<tr><td><code>web/src/components/CourseDetailModal.tsx</code></td><td>改</td><td>&quot;加入课表（蹭课）&quot;按钮 + 已加入禁用态</td></tr>
+<tr><td><code>web/src/components/TeacherReviewsModal.tsx</code></td><td>改</td><td>教师课程列表加同款按钮</td></tr>
+<tr><td><code>web/src/components/WeekGrid.tsx</code></td><td>改</td><td>虚线边框 + &quot;蹭&quot;角标</td></tr>
+<tr><td><code>web/src/lib/scheduleDisplay.ts</code></td><td>改</td><td><code>showAudit</code> 四处同步</td></tr>
+<tr><td><code>web/src/components/ScheduleDisplaySheet.tsx</code></td><td>改</td><td>蹭课课程开关</td></tr>
+<tr><td><code>web/src/lib/icsExport.ts</code></td><td>改</td><td>SUMMARY 前缀&quot;蹭课&quot;</td></tr>
+<tr><td><code>web/src/styles.css</code></td><td>改</td><td>蹭课角标、虚线边框、来源选择器样式</td></tr>
+</tbody></table>
+<hr>
+<h2>7. 验收矩阵</h2>
+<p>| # | 验收项 | 通过标准 |</p>
+<p>|---|---|---|</p>
+<p>| 1 | 创建蹭课 | <code>POST /api/courses { source:&#x27;audit&#x27; }</code> 成功，返回体含 <code>source=&#x27;audit&#x27;</code> |</p>
+<p>| 2 | 非法来源 | <code>source:&#x27;unknown&#x27;</code> → 400（不再静默回落 manual） |</p>
+<p>| 3 | 课程号清空 | 创建 audit 时传 <code>courseCode:&#x27;XX001&#x27;</code>，库里仍为空串 |</p>
+<p>| 4 | 视觉区分 | 周/月视图中蹭课有虚线边框 + &quot;蹭&quot;角标 |</p>
+<p>| 5 | 显示开关 | 关掉&quot;蹭课课程&quot;后不显示，数据仍在；重新打开恢复 |</p>
+<p>| 6 | 日历导出 | <code>.ics</code> 的 SUMMARY 以&quot;蹭课&quot;开头，且作为独立事件 |</p>
+<p>| 7 | 导入保留 | 创建 manual + audit 课后走 MIS 整表导入，两者仍在 |</p>
+<p>| 8 | 导入去重 | 蹭课与教务课自然键相同时，只显示一条（教务信息为准） |</p>
+<p>| 9 | 备注保留 | 导入后用户手写的 <code>gradingPolicy</code> / <code>courseCode</code> 不丢 |</p>
+<p>| 10 | 评价门禁 | 蹭课用户对未修读课程点评价 → 403 |</p>
+<p>| 11 | 周次正确 | 选离散周（如 1,3,5,8）保存后，周视图只在对应周显示 |</p>
+<table><thead><tr><th>12</th><th>编辑约束</th><th>编辑蹭课课程时来源选择置灰，保存后 source 不变</th></tr></thead><tbody>
+</tbody></table>
+<hr>
+<h2>8. 测试计划</h2>
+<ol><li><strong>类型</strong>：<code>npm run typecheck</code>（含 scripts）零错误。</li><li><strong>纯函数单测</strong>：</li></ol>
+<ul><li><code>courseHitsWeek()</code>：精确周集合 <code>{1,3,5}</code> 与区间+单双周两种口径；</li><li>冲突检测：蹭课与正式课同天同节次且有周次交集 → 报冲突，不静默覆盖；</li><li><code>courseKey()</code> 归一化（若从 <code>prevAnnotations</code> 抽出）。</li></ul>
+<ol><li><strong>接口 smoke</strong>（必须打真实接口）：</li></ol>
+<ul><li><code>POST /api/courses { source:&#x27;audit&#x27;, courseCode:&#x27;X&#x27; }</code> → <code>GET /api/courses</code> 确认 <code>source=&#x27;audit&#x27;</code> 且 <code>courseCode=&#x27;&#x27;</code>；</li><li><code>POST /api/courses { source:&#x27;foo&#x27; }</code> → 400；</li><li>造一条 manual + 一条 audit + 一条 bksy，调 <code>POST /api/courses/import-replace</code> 传入相同自然键的 bksy 课 → 确认 manual 保留、audit 被清理、无重复；</li><li>对蹭课课程调评价接口 → 403。</li></ul>
+<ol><li><strong>回归</strong>：<code>npm run verify</code>（沙箱禁嵌套子进程时手动逐步，测试加 <code>-- --skip-build</code>）。</li></ol>
+<hr>
+<h2>9. 风险登记</h2>
+<p>| 风险 | 影响 | 缓解 |</p>
+<p>|---|---|---|</p>
+<p>| 蹭课被误当修读凭证 | 评价体系失真 | 不写 <code>verified_enrollments</code> + 白名单 + 403 单测钉死 |</p>
+<p>| 整表导入冲掉蹭课 | 用户数据丢失 | §3.6 收窄删除范围；smoke 必测 |</p>
+<p>| 导入后重复显示 | 课表混乱 | 自然键去重，口径与 <code>prevAnnotations</code> 一致 |</p>
+<p>| id 变化导致外键断链 | 任务关联课程丢失 | 本地行不删，id 保持稳定 |</p>
+<p>| 编辑态改 source | 语义污染 | 编辑时锁定来源，body 不传 source |</p>
+<p>| 周次逗号/空格冲突 | 蹭课显示错位 | 完全复用 <code>CourseForm</code> 现有 week-chip 与服务端校验 |</p>
+<p>| 错误文案泄露 | 信息外泄 | 评价接口错误不回显用户输入 |</p>
+<table><thead><tr><th><code>photo</code> 仍被清除</th><th>拍照课表丢失</th><th>已知问题，本批不改；需你确认后再扩展</th></tr></thead><tbody>
+</tbody></table>
+<hr>
+<h2>10. 待你后续确认（不阻塞本批）</h2>
+<ol><li><strong><code>photo</code> 是否纳入保留列表</strong>？本批按你的决策只保留 <code>manual</code>/<code>audit</code>。若也希望拍照识别的课不被同步清空，确认后我按 §3.7 的一行改动补进文档。</li><li><strong>蹭课与正式课自然键冲突时，是否要给用户提示</strong>？当前设计是静默删除蹭课标记（因为那门课已经是正式课）。如果你希望弹一条&quot;你的蹭课 XX 已转为正式课程&quot;，需要额外加一条变更摘要，属于增强项。</li></ol></div></body></html>

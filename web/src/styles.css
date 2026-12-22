@@ -126,6 +126,33 @@
   --overlay-strong: rgba(20, 28, 40, 0.42);
 }
 
+/* ---------- 玻璃材质令牌（iOS 皮肤的基础） ----------
+   设计原则：**只描述材质，不描述颜色**。
+   这里不新增任何语义色（--text / --danger / --accent 一个字都不动），
+   所以 62 处 .card、176 处 var(--border*) 全部自动跟随皮肤切换，无需改任何 TSX。
+
+   default 皮肤下这些值刻意指向「现状」：
+     --glass-blur: 0      → 不模糊，等价于改造前的实心卡片
+     --glass-surface: var(--card) → 底色就是原来的卡片色
+     高光/内发光全透明、投影 none → 不产生任何视觉差异
+   也就是说：不写 [data-skin='ios'] 时，下面所有 iOS 规则即使命中也是空转，
+   默认皮肤的渲染结果与改造前逐像素一致。
+
+   ⚠️ 新增玻璃规则必须写在文件**末尾**（「iOS 皮肤」段），原因见那里的注释：
+      它与 :root[data-theme='light'] .card 那组规则特异性同为 (0,2,1)，
+      只能靠源码顺序胜出。 */
+:root {
+  --glass-blur: 0px;
+  --glass-sat: 1;
+  --glass-surface: var(--card);
+  --glass-stroke: var(--border-soft);
+  --glass-rim-top: transparent;
+  --glass-rim-bottom: transparent;
+  --glass-bloom: transparent;
+  --glass-drop: none;
+  --glass-radius: var(--radius);
+}
+
 /* ---------- 主题兜底：JS 没跑起来时跟随系统深浅色 ----------
    为什么要这一层：主题的**正常**路径是 button 写入 localStorage → head 里的
    /theme-init.js 在首次绘制前把结果写进 <html data-theme>。默认深色是产品决策
@@ -1264,13 +1291,22 @@ html[data-scrolling] .glass-nav {
 .now-card {
   display: block;
   width: 100%;
+}
+/* 卡片主体是内层按钮（2026-12-09）：外层要同时容纳「看这门课」与「为这节课专注」，
+   而 <button> 不能嵌套，所以可点区域下移到 .now-main。button 的原生 reset
+   （字体不继承、有边框底色）必须在这里补回来，否则卡片文字会退回系统 UI 字体。 */
+.now-main {
+  display: block;
+  width: 100%;
   text-align: left;
-  /* button 不继承字体，不写这行会退回 13px 的系统 UI 字体，和卡片里其他文字不一致 */
   font: inherit;
-  color: var(--text);
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
   cursor: pointer;
 }
-.now-card:active {
+.now-main:active {
   opacity: 0.86;
 }
 /* 正在上的课给一层极淡的强调底：不是发光，只是比普通卡亮一档，
@@ -5351,6 +5387,12 @@ html[data-kb-open='1'] .modal {
 }
 .theme-opt:active {
   transform: scale(0.97);
+}
+
+/* 「主题风格」是纯文字分段（没有图标），靠加大上下内边距与上方的
+   「深色 / 浅色」对齐高度 —— 否则两个控件一高一矮，看起来像没做完。 */
+.theme-opt--text {
+  padding: 20px 4px;
 }
 
 /* 主题色选择：一排可点的色点，选中带描边 */
@@ -12688,4 +12730,814 @@ a.plat-task-title:hover {
   color: var(--accent, #4f7cff);
   font-size: 12px;
   cursor: pointer;
+}
+
+/* ==================== 第一批：考试壁纸 / 复习计划 / 专注计时 ==================== */
+/* 考试应用里复习档位选择器与教室专注入口 */
+.exam-acts .chip { user-select: none; }
+.occ-focus { display: block; width: 100%; margin-top: 6px; }
+
+/* 首页「此刻」卡的卡内操作区（2026-12-09 从卡外挪进来）：
+   之前它作为卡片后面的独立 div 右对齐，看起来像一块飘在外面的标签。
+   现在用一条极淡的分隔线把它变成卡片自带的次要操作栏 ——
+   负 margin 抵消 .card 的左右 padding（移动端 16px、≥900px 18px），
+   让分隔线横贯卡片边缘，而不是缩在内容区里。 */
+.now-focus-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 10px calc(var(--card-pad, 16px) * -1) 0;
+  padding: 6px var(--card-pad, 16px) 0;
+  border-top: 1px solid var(--border-soft);
+}
+.now-focus-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  /* 右侧负 margin：抵消按钮内边距，让文字与卡片内容右边缘视觉对齐 */
+  margin-right: -8px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  /* 只过渡背景与按下缩放：颜色与字重不变，悬停才不会有"跳一下"的抢眼感 */
+  transition: background-color 0.16s ease, transform 0.12s ease;
+}
+/* 悬停高亮取最淡的一档（--accent-soft 约 8-9% 强调色），并且只在真能悬停的设备上生效 ——
+   触屏点一下就残留 hover 底色，会让按钮看起来"一直被选中"。 */
+@media (hover: hover) {
+  .now-focus-btn:hover {
+    background: var(--accent-soft);
+  }
+}
+/* 按下用稍实一档（--accent-weak 约 14%），并轻微收缩 ——
+   浅色主题下 8% 与 14% 的色差很小，光靠底色区分不出"已按下"。 */
+.now-focus-btn:active {
+  background: var(--accent-weak);
+  transform: scale(0.97);
+}
+
+/* 专注计时应用页 */
+.focus-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 16px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line, rgba(127,127,127,.15));
+}
+.focus-mode-switch { display: flex; gap: 8px; }
+.focus-clock {
+  font-size: clamp(44px, 14vw, 72px);
+  font-weight: 800;
+  letter-spacing: 2px;
+  line-height: 1.1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.focus-progress { width: 100%; height: 6px; border-radius: 3px; background: var(--bg-3, var(--card-2)); overflow: hidden; }
+.focus-progress > div { height: 100%; background: var(--accent); transition: width .3s linear; }
+.focus-field { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.focus-field label { font-size: 12px; color: var(--text-2, var(--text)); }
+.focus-field .input { width: 100%; }
+.focus-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+.focus-heat { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin: 10px 0; }
+.focus-heat-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 8px 0; border-radius: 10px; background: var(--card-2);
+}
+.focus-heat-day { font-size: 11px; color: var(--text-2, var(--text)); }
+.focus-heat-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--line, rgba(127,127,127,.2)); }
+.focus-heat-cell.active .focus-heat-dot { background: var(--accent); }
+.focus-summary { font-size: 13px; color: var(--text-2, var(--text)); margin-top: 6px; }
+.focus-empty { padding: 18px; text-align: center; font-size: 13px; color: var(--text-2, var(--text)); }
+.focus-row {
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line, rgba(127,127,127,.15));
+  display: flex; flex-direction: column; gap: 3px;
+}
+.focus-row:last-of-type { border-bottom: none; }
+.focus-row-main { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.focus-row-meta { font-size: 11px; color: var(--text-2, var(--text)); opacity: .82; }
+
+/* ============================================================
+   iOS 皮肤（Liquid Glass 风格）· 一期：四类主表面
+   ------------------------------------------------------------
+   覆盖对象：卡片 .card / 顶栏 .topbar / 底栏 .glass-nav / 弹层 .modal + .sheet-panel
+   不改任何 TSX：玻璃通过令牌 + 覆盖规则实现，组件结构零改动。
+
+   ⚠️ 本段必须留在文件**末尾**。
+      原因：`:root[data-skin='ios'] .card` 与第 10847 行那组
+      `:root[data-theme='light'] .card` 特异性同为 (0,2,1)，
+      同分只能靠源码顺序胜出。挪到前面会被浅色分层规则反超，
+      表现为"浅色主题下切了 iOS 皮肤但卡片没变玻璃"。
+
+   ⚠️ 所有玻璃规则都必须是「可去掉的装饰」：
+      撤掉 backdrop-filter 后仍有底色 + 描边 + 投影，不许破版。
+   ============================================================ */
+
+/* ---------- 皮肤变量 · 深色 ---------- */
+:root[data-skin='ios'][data-theme='dark'] {
+  /* 20px：导航栏的模糊要够强，才能把背后的内容"化开"成柔和色块。
+     模糊不足时，背景里的文字和线条会直接透上来，读起来像"没擦干净的玻璃"。 */
+  --glass-blur: 20px;
+  /* 2.2 而不是 1.8：提高饱和度让透过来的环境光颜色更明确 ——
+     纯色背景下，颜色是唯一能读出"这层是透明"的线索。 */
+  --glass-sat: 2.2;
+  /* 0.58 → 0.46：这是"看得见光晕"与"文字够清楚"的平衡点。
+     再低（0.4 以下）三级文字会跌破 4.5:1。 */
+  --glass-surface: rgba(30, 35, 43, 0.46);
+  --glass-stroke: rgba(255, 255, 255, 0.14);
+  --glass-rim-top: rgba(255, 255, 255, 0.5);
+  --glass-rim-bottom: rgba(255, 255, 255, 0.12);
+  --glass-bloom: rgba(255, 255, 255, 0.05);
+  --glass-drop: 0 10px 28px rgba(0, 0, 0, 0.32);
+  /* 嵌套卡片（卡片里的卡片）用极淡提亮，而不是再叠一层模糊 */
+  --glass-inset: rgba(255, 255, 255, 0.04);
+  /* ---- 二期：控件层令牌 ---- */
+  /* 输入框/选择器：用灰蓝而不是纯白提亮。
+     纯白提亮会让深色界面"发灰发白"，灰蓝才是 iOS 深色模式那种"凹槽里的填充"。
+     0.18 是实测值：在卡片底上叠出约 #292d34，肉眼一眼能分辨，
+     同时正文 #eef1f5 压上去仍有 11:1 以上。 */
+  --glass-field: rgba(120, 128, 140, 0.18);
+  --glass-field-stroke: rgba(255, 255, 255, 0.16);
+  --glass-field-shadow: rgba(0, 0, 0, 0.35);
+  /* 列表行：**刻意不模糊**，用高不透明度实心（同屏可能 20+ 行，逐个 blur 必掉帧） */
+  --glass-row: rgba(38, 44, 54, 0.72);
+  /* Toast 浮在内容之上，底下可能是最亮的卡片 —— 不透明度必须比卡片更高才压得住 */
+  --glass-toast: rgba(34, 40, 49, 0.86);
+
+  /* 底栏：0.42 → 0.26 → **0.2**。
+     导航栏不是"内容卡片"，它是浮在内容之上的一层薄片 ——
+     用和卡片同一个 tint，就会看起来像"另一块卡片贴在底部"，而不是玻璃。
+     0.2 是"能明显看出后面有东西"与"tab 文字还压得住"的平衡点。 */
+  --nav-glass: rgba(22, 26, 33, 0.2);
+  --nav-border: rgba(255, 255, 255, 0.14);
+  --nav-highlight: rgba(255, 255, 255, 0.3);
+  --nav-bg: rgba(22, 26, 33, 0.94);
+  /* 顶栏底部那条分界线的专用色。比 --glass-stroke 更淡：
+     1px 实线在玻璃上看起来像"贴了一条胶带"，是割裂感的主要来源之一。 */
+  --glass-hairline: rgba(255, 255, 255, 0.07);
+
+  /* 三级/四级文字提亮一档：背景被环境光提亮后，原来的 #8892a0 / #5e6673
+     压在青绿底色上会掉到 3.5:1 以下。提亮是"看得见光晕"的必要代价 ——
+     想让玻璃透，就得让文字更亮来守住对比度。 */
+  --text-3: #a6b0be;
+  --text-4: #7f8a97;
+
+  /* 圆角整体放大一档：iOS 的转角比现在的 18px 更饱满 */
+  --radius: 22px;
+  --radius-md: 19px;
+  --radius-sm: 15px;
+}
+
+/* ---------- 皮肤变量 · 浅色 ---------- */
+:root[data-skin='ios'][data-theme='light'] {
+  /* 浅色下模糊同样给到 20px：白底上 tint 已经很低（0.32），
+     如果再不给足模糊，背后的深色文字会直接透上来把 tab 标签搅乱。 */
+  --glass-blur: 20px;
+  --glass-sat: 1.9;
+  /* 0.72 → 0.52。白玻璃叠在白底上就是纯白 —— 浅色要看出玻璃，
+     唯一的办法是让背景先有色（见环境光），再让卡片透出那个颜色。 */
+  --glass-surface: rgba(255, 255, 255, 0.52);
+  --glass-stroke: rgba(20, 32, 50, 0.1);
+  --glass-rim-top: rgba(255, 255, 255, 0.95);
+  --glass-rim-bottom: rgba(20, 32, 50, 0.05);
+  --glass-bloom: rgba(255, 255, 255, 0.5);
+  --glass-drop: 0 8px 24px rgba(23, 40, 60, 0.12);
+  --glass-inset: rgba(20, 32, 50, 0.035);
+  /* ---- 二期：控件层令牌 ---- */
+  /* 浅色下输入框要比白卡片"沉下去"，所以用淡蓝灰而不是白 */
+  --glass-field: rgba(20, 32, 50, 0.055);
+  --glass-field-stroke: rgba(20, 32, 50, 0.1);
+  --glass-field-shadow: rgba(20, 32, 50, 0.07);
+  --glass-row: rgba(255, 255, 255, 0.8);
+  --glass-toast: rgba(255, 255, 255, 0.94);
+
+  /* 底栏 0.58 → 0.4 → **0.32**，理由同深色：导航栏是薄片，不是卡片。
+     浅色下 0.32 已经能清楚看到后方卡片的轮廓与色调。 */
+  --nav-glass: rgba(255, 255, 255, 0.32);
+  --nav-border: rgba(20, 32, 50, 0.08);
+  --nav-highlight: rgba(255, 255, 255, 0.95);
+  --nav-bg: rgba(255, 255, 255, 0.96);
+  --glass-hairline: rgba(20, 32, 50, 0.045);
+
+  /* 浅色下背景被提亮，三级文字反而要压深一点才守得住对比度 */
+  --text-3: #566270;
+  --text-4: #7b8794;
+
+  --radius: 22px;
+  --radius-md: 19px;
+  --radius-sm: 15px;
+}
+
+/* ---------- 环境光：玻璃必须「有东西可透」 ----------
+   现在 --bg 是纯色，玻璃透过去还是同一块纯色，blur() 的结果和不 blur 完全一样 ——
+   用户会觉得「开了但没效果」。这三个低饱和径向渐变提供可被弯折的细节，
+   是整个皮肤「像不像 iOS」的决定性因素，比 blur 半径重要得多。
+
+   为什么用 fixed 伪元素而不是 background-attachment: fixed：
+   后者在 iOS Safari 上会随滚动重绘整屏背景，是公认的性能陷阱。
+
+   ⚠️ z-index: -1 能被看见，依赖下面这条链，不要顺手改掉：
+      html 没有背景 → body 的 background 传播到 canvas（body 自身不再绘制背景）
+      → 伪元素绘制在 canvas 之上、正文之下。
+      若哪天给 html 加了 background，body 会开始绘制自己的背景（只覆盖内容高度），
+      把伪元素盖在内容区里 —— 表现是「环境光只在页面底部露出来」。
+      验证方法：DevTools 里临时把渐变改成红色，看是否整屏可见。 */
+:root[data-skin='ios'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* 浓度是这一版最重要的调整：0.16/0.10/0.08 → 0.5/0.38/0.34。
+     原来的值叠在 #0e1013 上只差 3 个色阶，肉眼根本看不出来 ——
+     玻璃透过去还是同一块纯色，"透明"就无从谈起。
+     现在三团光在页面上真的能看出青绿 / 蓝 / 紫，
+     玻璃压在它们上面才有"背后有东西"的可信度。 */
+  background:
+    radial-gradient(62% 42% at 16% 6%, hsl(var(--accent-h) 72% 50% / 0.5), transparent 68%),
+    radial-gradient(50% 36% at 90% 20%, hsl(212 80% 56% / 0.38), transparent 70%),
+    radial-gradient(70% 50% at 50% 98%, hsl(278 60% 52% / 0.34), transparent 72%);
+}
+
+/* 浅色：白底对色偏更敏感，但也不能太淡 ——
+   淡到看不见就等于没有背景，白玻璃又会退回"一块白"。
+   0.34/0.26/0.22 是"看得出颜色、又不至于像彩色海报"的档位。
+
+   最底层额外加一道整体冷灰渐变：iOS 浅色本身就不是纯白（是 #f2f2f7 那种），
+   而且这层能保证**处处有色** —— 否则卡片落在三个径向渐变的空隙处时，
+   背景仍是纯白，玻璃又看不出来了。 */
+:root[data-skin='ios'][data-theme='light'] body::before {
+  background:
+    radial-gradient(62% 42% at 16% 6%, hsl(var(--accent-h) 72% 50% / 0.34), transparent 68%),
+    radial-gradient(50% 36% at 90% 20%, hsl(212 80% 56% / 0.26), transparent 70%),
+    radial-gradient(70% 50% at 50% 98%, hsl(278 60% 52% / 0.22), transparent 72%),
+    linear-gradient(180deg, hsl(var(--accent-h) 34% 97%), hsl(220 32% 98%));
+}
+
+/* ---------- 主表面 1/4：卡片 ----------
+   一条规则覆盖全站 62 处 .card。
+   刻意**不加** position: relative —— 卡片内部有绝对定位的进度条与角标，
+   改包含块会让它们全部错位。高光全部用 inset box-shadow，不需要伪元素，
+   也就不需要定位上下文。 */
+:root[data-skin='ios'] .card {
+  background: var(--glass-surface);
+  border-color: var(--glass-stroke);
+  border-radius: var(--glass-radius);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    inset 0 -1px 0 var(--glass-rim-bottom),
+    inset 0 0 20px var(--glass-bloom),
+    var(--glass-drop);
+}
+
+/* 嵌套卡片不再叠一层模糊：内层过滤的是外层已经过滤过的结果，
+   两层叠加会「越往里越糊」。改为极淡提亮，保留层次但不加成本。 */
+:root[data-skin='ios'] .card .card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--glass-inset);
+  box-shadow: inset 0 1px 0 var(--glass-rim-top);
+}
+
+/* ---------- 主表面 2/4：顶栏 ----------
+   默认皮肤的 .topbar 是不透明 --bg，之前那行 blur 因为被自己完全盖住而删掉了。
+   iOS 皮肤下底变半透明，模糊才有意义 —— 内容从下方滚过时会被实时弯折。
+
+   ⚠️ 用 --nav-glass 而不是 --glass-surface：
+      顶栏和底栏是「浮在内容之上的薄片」，卡片是「内容本身」。
+      两者用同一个 tint，顶栏就会看起来像"另一块卡片贴在上面" ——
+      这正是用户反馈里"顶栏和内容有割裂感"的来源。
+      薄片必须比内容层更透，层次才成立。 */
+:root[data-skin='ios'] .topbar {
+  background: var(--nav-glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  /* 1px 实线改成极淡发丝线：实线在玻璃上像贴了一条胶带 */
+  border-bottom: 1px solid var(--glass-hairline);
+  box-shadow: inset 0 1px 0 var(--glass-rim-top);
+}
+
+/* ---------- 主表面 3/4：底栏 ----------
+   颜色令牌（--nav-glass 等）已在上面覆写，这里只补两件它管不到的事：
+   模糊半径跟皮肤走（默认皮肤写死 14px）、圆角再大一点。 */
+:root[data-skin='ios'] .glass-nav {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border-radius: 28px;
+}
+
+/* ---------- 主表面 4/4：弹层 ----------
+   .modal 与 .sheet-panel 是两个不同组件，背景/圆角各自写死过，
+   这里统一成同一套玻璃。模糊比卡片更重（28px）：弹层面积大，
+   轻微失焦就能拉开前后景，不需要更大半径。 */
+:root[data-skin='ios'] .modal,
+:root[data-skin='ios'] .sheet-panel {
+  background: var(--glass-surface);
+  border-color: var(--glass-stroke);
+  border-radius: 28px 28px 0 0;
+  -webkit-backdrop-filter: blur(28px) saturate(1.9);
+  backdrop-filter: blur(28px) saturate(1.9);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    0 -8px 40px rgba(0, 0, 0, 0.36);
+}
+
+/* ============================================================
+   iOS 皮肤 · 二期：控件层与动效
+   ------------------------------------------------------------
+   覆盖：按钮 / 输入框 / 开关 / 分段控件 / 列表行 / Toast / 页面入场
+
+   ⚠️ 性能红线：**模糊只给少而大的表面**。
+      同屏 backdrop-filter 实例上限按 6 个算，一期已占 4 个
+      （卡片 / 顶栏 / 底栏 / 弹层）。所以这里的按钮、输入框、列表行
+      一律**不加 backdrop-filter**，只用半透明底 + 高光边 + 内凹阴影。
+
+      这不是妥协。iOS 自己的 inset grouped 列表里，行本来就不是玻璃 ——
+      玻璃是外面那层容器，行是容器里的实心格子。把每一行都做成玻璃，
+      既掉帧又读不出层次。
+   ============================================================ */
+
+/* ---------- 按钮 ---------- */
+
+/* 圆角放大一档：13px 在 iOS 的视觉语言里偏"方"。
+   小尺寸按钮（.btn-sm）按比例给 11px，否则 15px 会把 30px 高的按钮切成胶囊。 */
+:root[data-skin='ios'] .btn,
+:root[data-skin='ios'] .btn-primary,
+:root[data-skin='ios'] .btn-ghost,
+:root[data-skin='ios'] .btn-danger,
+:root[data-skin='ios'] .btn-soft {
+  border-radius: 15px;
+}
+:root[data-skin='ios'] .btn-sm,
+:root[data-skin='ios'] .btn-sm:not(.btn),
+:root[data-skin='ios'] .btn-primary.btn-sm,
+:root[data-skin='ios'] .btn-ghost.btn-sm,
+:root[data-skin='ios'] .btn-danger.btn-sm {
+  border-radius: 11px;
+}
+
+/* 次按钮（.btn-ghost）原本是实心 --bg-2，在玻璃卡片上像贴了一块不透明补丁。
+   iOS 下换成半透明玻璃底。不加模糊：表单里同屏可能有 5–8 个按钮，
+   每个都 blur 会让滚动合成开销翻倍，而高光边已经足够读出"玻璃"。 */
+:root[data-skin='ios'] .btn-ghost {
+  background: var(--glass-surface);
+  border-color: var(--glass-stroke);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    inset 0 -1px 0 var(--glass-rim-bottom),
+    0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* 主按钮：强调色保持不透明（它承载操作，对比度优先），
+   只补内高光与外投影，让它看起来是"凸起的玻璃"而不是一张贴纸。 */
+:root[data-skin='ios'] .btn-primary {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 4px 14px var(--accent-weak);
+}
+
+/* 次级强调按钮（.btn-soft）：底色是 --accent-weak，本身已半透明，
+   不再换成中性玻璃（会丢掉强调语义），只补一道高光边 */
+:root[data-skin='ios'] .btn-soft {
+  border-color: var(--accent-weak);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* 危险按钮同理 */
+:root[data-skin='ios'] .btn-danger {
+  border-color: var(--danger-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* ---------- 输入框：凹槽感 ---------- */
+
+/* 玻璃表面上的输入框必须"凹下去"，否则和卡片一样浮着，读不出可编辑。
+   内凹靠两件事：更暗的半透明底 + 顶部向内的阴影。
+   注意阴影方向与卡片高光**相反** —— 卡片上沿亮（凸），凹槽上沿暗（凹），
+   这个方向差是"凸/凹"唯一的视觉线索。 */
+:root[data-skin='ios'] .input,
+:root[data-skin='ios'] .select,
+:root[data-skin='ios'] .textarea {
+  background: var(--glass-field);
+  border-color: var(--glass-field-stroke);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 2px var(--glass-field-shadow),
+    inset 0 -1px 0 var(--glass-rim-bottom);
+}
+
+/* 聚焦态保留原有的强调色描边 + 3px 光环，把内凹阴影叠回去（不能整条覆盖） */
+:root[data-skin='ios'] .input:focus,
+:root[data-skin='ios'] .select:focus,
+:root[data-skin='ios'] .textarea:focus {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--accent-weak),
+    inset 0 1px 2px var(--glass-field-shadow);
+}
+
+/* ---------- 开关 ---------- */
+
+:root[data-skin='ios'] .sw {
+  background: var(--glass-field);
+  border-color: var(--glass-field-stroke);
+  box-shadow: inset 0 1px 2px var(--glass-field-shadow);
+}
+
+/* 开启态：强调色实心 + 顶部高光，与主按钮同一套"凸起"语言 */
+:root[data-skin='ios'] .sw.on {
+  background: var(--accent);
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 2px 8px var(--accent-weak);
+}
+
+/* 滑块：原值只有一层外阴影。补一道内高光与一道底部内暗边，
+   才像一颗玻璃珠而不是一个白圆点。 */
+:root[data-skin='ios'] .sw-knob {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.06);
+}
+
+/* ---------- 分段控件 / 筛选标签 ---------- */
+
+/* 未选中：极淡玻璃底。原来是 --bg-2 实心，在玻璃卡片上像一块补丁 */
+:root[data-skin='ios'] .theme-opt,
+:root[data-skin='ios'] .filter-tab {
+  background: var(--glass-inset);
+  border-color: var(--glass-stroke);
+  box-shadow: inset 0 1px 0 var(--glass-rim-top);
+}
+
+/* 选中：**保留 --accent-weak 的强调色语义**，只补高光边与外投影。
+   刻意不用中性白（第一版试过 rgba(255,255,255,.1)，结果选中项和未选中项
+   在深色下几乎同色，"选中"这个信息全靠描边撑着，读不出来）。 */
+:root[data-skin='ios'] .theme-opt.active,
+:root[data-skin='ios'] .filter-tab.active {
+  background: var(--accent-weak);
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    0 2px 10px rgba(0, 0, 0, 0.12);
+}
+
+/* chip 默认透明底，补一层极淡玻璃与边界即可 */
+:root[data-skin='ios'] .chip {
+  border-color: var(--glass-stroke);
+  background: var(--glass-inset);
+}
+:root[data-skin='ios'] .chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* ---------- 列表行：不模糊，只做"实心玻璃砖" ---------- */
+
+/* ⚠️ 这里**绝对不能**加 backdrop-filter。
+   DDL 页一屏就有十几二十行，每行一块模糊，滚动时 GPU 要重算整片背景 ——
+   这是中低端安卓最容易掉帧的形态，也是本方案一开始就划的红线。
+   做法：高不透明度实心底 + 描边 + 更大圆角，
+   读起来仍是"同一块材质里的格子"，但成本与普通背景色相同。 */
+:root[data-skin='ios'] .task-item {
+  background: var(--glass-row);
+  border-color: var(--glass-stroke);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 var(--glass-rim-top);
+}
+
+/* 按下轻微内缩：比默认皮肤的纯变色更有"被按下去"的实感。
+   0.994 而不是 0.97 —— 行是整宽元素，缩太多会露出两侧缝隙。 */
+:root[data-skin='ios'] .task-item:active {
+  transform: scale(0.994);
+  transition: transform var(--dur-1) ease;
+}
+
+/* ---------- Toast ---------- */
+
+/* Toast 浮在内容之上，底下可能是最亮的玻璃卡片，
+   所以用 --glass-toast（0.86 / 0.94）而不是卡片那个 0.58 / 0.72。 */
+:root[data-skin='ios'] .toast {
+  background: var(--glass-toast);
+  border-color: var(--glass-stroke);
+  border-radius: 16px;
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    0 12px 32px rgba(0, 0, 0, 0.34);
+}
+
+/* ---------- 动效：页面入场改为缩放淡入 ---------- */
+
+/* iOS 的 tab 切换是"交叉淡入 + 轻微缩放"，不是横向滑动。
+   复用现有 .anim-content 的 DOM 重挂机制，只换 keyframes ——
+   组件结构、滚动复位、方向判断全部不动。
+
+   ⚠️ fill-mode 必须仍是 backwards，不能用 both：
+      transform 常驻会让 position: fixed 的包含块变成这个元素，
+     Modal / Toast 会全部错位（这条坑文件前段已踩过一次）。 */
+@keyframes iosRise {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+:root[data-skin='ios'] .anim-content > * {
+  animation-name: iosRise;
+  animation-duration: 0.42s;
+  animation-timing-function: var(--ease-out);
+  animation-fill-mode: backwards;
+}
+
+/* 方向版（bjtuSlideRight / bjtuSlideLeft）在 iOS 皮肤下让位给缩放：
+   底栏是横向排的，但 iOS 原生 tab 切换并不横滑，横滑反而像安卓抽屉。
+   这两条特异性 (0,3,1) 高于原方向规则 (0,2,1)，不依赖源码顺序。 */
+:root[data-skin='ios'] .anim-content[data-nav-dir='1'] > *,
+:root[data-skin='ios'] .anim-content[data-nav-dir='-1'] > * {
+  animation-name: iosRise;
+  animation-duration: 0.42s;
+  animation-timing-function: var(--ease-out);
+  animation-fill-mode: backwards;
+}
+
+/* ============================================================
+   iOS 皮肤 · 三期：圆角曲率 / 课表 / 日历
+   ------------------------------------------------------------
+   这一层不新增材质，只修「形状」与「密集网格」的观感。
+   ============================================================ */
+
+/* ---------- 连续曲率（squircle） ----------
+   iOS 的圆角不是四段圆弧，是连续曲率的超椭圆：转角更饱满、曲率过渡没有断点。
+   22px 以上的大圆角，圆弧与 squircle 肉眼可辨（圆弧显得"收得太急"）。
+
+   corner-shape 是 CSS Borders 4 的属性，2026 年只有 Safari 18.2+ 支持。
+   作为**纯渐进增强**写：不支持的内核整条声明被丢弃，退回 border-radius 的圆弧，
+   观感差异有限，不影响任何布局与可读性。 */
+:root[data-skin='ios'] .card,
+:root[data-skin='ios'] .modal,
+:root[data-skin='ios'] .sheet-panel,
+:root[data-skin='ios'] .btn,
+:root[data-skin='ios'] .input,
+:root[data-skin='ios'] .select,
+:root[data-skin='ios'] .textarea,
+:root[data-skin='ios'] .task-item {
+  corner-shape: squircle;
+}
+
+/* ---------- 同心圆角 ----------
+   卡片里再放一块有底色的容器时，如果内外都用同一个 radius，
+   两条弧线在转角处的间距会"变宽"（外弧比内弧更平），看起来不平行。
+   正确的做法是内层 radius = 外层 − 内边距，这样两条弧才是同心的。
+
+   只处理已知的两种嵌套：卡片里的卡片、卡片里的内嵌块（.cal-toggle 这类）。
+   不全局铺开 —— 项目里绝大多数嵌套块本来就没有底色，圆角不可见，改了没意义。 */
+:root[data-skin='ios'] .card .card {
+  border-radius: calc(var(--glass-radius) - var(--card-pad, 16px));
+}
+:root[data-skin='ios'] .card > .cal-toggle,
+:root[data-skin='ios'] .card > .focus-heat-cell {
+  border-radius: calc(var(--glass-radius) - var(--card-pad, 16px));
+}
+
+/* 卡片间距：12 → 14px。圆角放大之后，原来的间距显得"挤"，
+   分组感要靠留白撑起来。 */
+:root[data-skin='ios'] .card + .card {
+  margin-top: 14px;
+}
+
+/* 内容区底部留白：96 → 80px（= 栏高 64 + 底部偏移 10 + 6 视觉留白）。
+   原来的 96px 让内容在底栏上方 22px 就结束了 —— 滚到最底部时，
+   底栏下方是一整片空白，玻璃再透也只能透出背景色。
+   压到 80px 后，最后一条内容离底栏只有 6px，滚动过程中更容易看到内容从玻璃后面滑过。 */
+:root[data-skin='ios'] .content {
+  padding-bottom: calc(var(--nav-h) + 10px + var(--safe-bottom) + 6px);
+}
+
+/* ---------- 课表格 ----------
+   .wg-block 是**课程色块**，不是玻璃：它的底色由课程色派生，加模糊会
+   把颜色洗掉、把课程之间的区分度抹平。这里只做两件事：
+   圆角放大一档、给一道顶部高光（让它有"贴纸"的厚度）。
+
+   同屏格子数是 7×12 = 84（含空行），所以这条规则里绝对不能出现
+   backdrop-filter —— 84 个模糊实例会直接把中低端安卓拖到个位数帧率。 */
+:root[data-skin='ios'] .wg-block {
+  border-radius: 11px;
+  /* 保留原有的同色描边（color-mix 那层），再叠一道顶部白色高光 */
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--c, #888888) 28%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* 空行 / 表头分隔线：iOS 下更淡，让课程块自己浮起来 */
+:root[data-skin='ios'] .wg-empty-row,
+:root[data-skin='ios'] .wg-break {
+  border-color: var(--glass-stroke);
+}
+
+/* 「现在」指示线：默认是强调色实线，iOS 下改细并加一点辉光 */
+:root[data-skin='ios'] .wg-now {
+  box-shadow: 0 0 6px var(--accent-weak);
+}
+
+/* ---------- 日历格 ----------
+   日历是紧密网格（7 列 × 6 行 = 42 格），格与格之间只有 1px 分隔线。
+   这类网格**不能**改成独立圆角卡片：圆角一出现，网格就散了，
+   而且 42 个格子各自成块会让"连续月份"的读图感消失。
+
+   所以只做：分隔线更淡、今天/选中的高亮更柔和。 */
+:root[data-skin='ios'] .month-cell {
+  border-color: var(--glass-stroke);
+}
+
+:root[data-skin='ios'] .month-cell.today {
+  background: var(--accent-soft);
+  /* 今天那一格给个内圆角，和周围的方格子拉开一点层次，但不破坏网格 */
+  border-radius: 8px;
+}
+
+:root[data-skin='ios'] .month-cell.selected {
+  /* 原来用 outline（不占空间），iOS 下换成内描边 + 淡底，更接近系统日历的选中态 */
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+/* 折射模式下模糊只剩 2px，背景的高频细节会直接透上来。
+   底栏底色必须相应加实，否则「课表 / DDL / 应用」这几个字压在彩色条纹上读不清。
+   0.42 → 0.64 是实测值：再低文字对比度不足，再高就看不到折射了。
+   特异性 (0,4,0) 高于皮肤变量块的 (0,3,0)，才压得住。 */
+:root[data-skin='ios'][data-refract='1'][data-theme='dark'] {
+  --nav-glass: rgba(22, 26, 33, 0.64);
+}
+:root[data-skin='ios'][data-refract='1'][data-theme='light'] {
+  --nav-glass: rgba(255, 255, 255, 0.78);
+}
+
+/* ---------- 真折射（可选增强，默认关闭） ----------
+   由 lib/glassRefract.ts 在「显式开启 + Chromium 内核」时才给 <html> 打
+   data-refract="1"。Safari / Firefox 永远走不到这里（它们会静默丢弃 url() 滤镜，
+   玻璃会变成一块裸的半透明 —— 比不生效更糟）。
+
+   模糊降到 2px：折射本身已经让背景变形，再叠 24px 模糊就看不出弯折了。
+   这是"看得见折射"和"看得清背后"之间的取舍，2px 是底栏上的平衡点。 */
+html[data-refract='1']:not([data-glass-lite]) .glass-nav {
+  -webkit-backdrop-filter: blur(2px) saturate(1.8);
+  backdrop-filter: blur(2px) url(#lg-refract) saturate(1.8);
+}
+
+/* ============================================================
+   降级：三层，全部写在上面的玻璃规则之后
+   ------------------------------------------------------------
+   注意特异性：媒体查询**不增加**特异性，所以 reduced-transparency
+   那组与玻璃规则同为 (0,2,1)，只能靠顺序胜出。
+   data-scrolling / data-glass-lite 两组都带两个属性选择器，
+   特异性 (0,3,1)，顺序无关。
+   ============================================================ */
+
+/* 降级一：系统要求减少透明度 / 更高对比度
+   这类用户要的就是减少半透明层叠加带来的阅读干扰，模糊本身就是干扰源。
+   两个媒体特性合成一条规则：它们要的降级结果完全一样（回到实心），
+   分开写只会让同一组选择器出现两遍、以后改一处漏一处。
+   注意支持面有限（Chromium 118+ / Safari 15+），
+   不支持的内核整段忽略，退化成「始终有毛玻璃」，不影响正确性。 */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  /* ---- 主表面 ---- */
+  :root[data-skin='ios'] .card,
+  :root[data-skin='ios'] .topbar,
+  :root[data-skin='ios'] .modal,
+  :root[data-skin='ios'] .sheet-panel,
+  :root[data-skin='ios'] .glass-nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--card);
+  }
+  /* 底栏撤掉模糊后必须自己给足不透明度，否则底下的字会直接透上来 */
+  :root[data-skin='ios'] .glass-nav {
+    background: var(--nav-bg);
+  }
+  :root[data-skin='ios'] .card .card {
+    background: var(--card-2);
+  }
+
+  /* ---- 二期控件层：半透明叠半透明是最难读的形态，一律回到实心 ---- */
+  :root[data-skin='ios'] .btn-ghost,
+  :root[data-skin='ios'] .theme-opt,
+  :root[data-skin='ios'] .filter-tab,
+  :root[data-skin='ios'] .chip {
+    background: var(--bg-2);
+    box-shadow: none;
+  }
+  :root[data-skin='ios'] .input,
+  :root[data-skin='ios'] .select,
+  :root[data-skin='ios'] .textarea,
+  :root[data-skin='ios'] .sw {
+    background: var(--bg-3);
+    box-shadow: none;
+  }
+  :root[data-skin='ios'] .task-item {
+    background: var(--card);
+    box-shadow: none;
+  }
+  :root[data-skin='ios'] .toast {
+    background: var(--card-2);
+    box-shadow: var(--shadow);
+  }
+
+  /* ---- 上面几条是「全类」覆盖，会把选中态一起压平，这里逐个救回来 ----
+     特异性必须高于上面：:root + [data-skin] + 类 + .active = (0,3,1) */
+  :root[data-skin='ios'] .sw.on {
+    background: var(--accent);
+  }
+  :root[data-skin='ios'] .theme-opt.active,
+  :root[data-skin='ios'] .filter-tab.active {
+    background: var(--accent-weak);
+  }
+  :root[data-skin='ios'] .chip.active {
+    background: var(--accent-soft);
+  }
+
+  /* 真折射必须一起关掉：它是整条链上最"花"的一层，和"减少干扰"的诉求正相反。
+     特异性 (0,3,1) 与折射规则相同，靠源码顺序（本段在文件末尾）胜出。 */
+  html[data-refract='1'] .glass-nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--nav-bg);
+  }
+}
+
+/* 降级二：滚动中撤掉卡片的模糊，只保留底栏。
+   backdrop-filter 的代价不在「画一次」，而在「底下内容一动就要重算一次」——
+   惯性滚动期间每秒几十帧新内容经过卡片下方，中低端安卓会明显掉帧。
+   底栏保留是因为它浮在内容之上、面积小，撤掉反而显得「塑料」。
+   注：列表行、按钮、输入框本来就没有模糊（见二期段的性能红线），无需在此处理。 */
+:root[data-skin='ios'][data-scrolling] .card,
+:root[data-skin='ios'][data-scrolling] .topbar {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--card);
+}
+
+/* 降级三：低端机（theme-init.js 首屏就打标记，避免「先模糊一帧再变实心」的跳变）。
+   与降级一同构，但触发条件是设备能力而不是用户设置。 */
+:root[data-glass-lite][data-skin='ios'] .card,
+:root[data-glass-lite][data-skin='ios'] .topbar,
+:root[data-glass-lite][data-skin='ios'] .modal,
+:root[data-glass-lite][data-skin='ios'] .sheet-panel,
+:root[data-glass-lite][data-skin='ios'] .glass-nav {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--card);
+}
+:root[data-glass-lite][data-skin='ios'] .glass-nav {
+  background: var(--nav-bg);
+}
+
+/* 低端机的控件层同样回到实心（理由同降级一） */
+:root[data-glass-lite][data-skin='ios'] .btn-ghost,
+:root[data-glass-lite][data-skin='ios'] .theme-opt,
+:root[data-glass-lite][data-skin='ios'] .filter-tab,
+:root[data-glass-lite][data-skin='ios'] .chip {
+  background: var(--bg-2);
+  box-shadow: none;
+}
+:root[data-glass-lite][data-skin='ios'] .input,
+:root[data-glass-lite][data-skin='ios'] .select,
+:root[data-glass-lite][data-skin='ios'] .textarea,
+:root[data-glass-lite][data-skin='ios'] .sw {
+  background: var(--bg-3);
+  box-shadow: none;
+}
+:root[data-glass-lite][data-skin='ios'] .task-item {
+  background: var(--card);
+  box-shadow: none;
+}
+:root[data-glass-lite][data-skin='ios'] .toast {
+  background: var(--card-2);
+  box-shadow: var(--shadow);
+}
+:root[data-glass-lite][data-skin='ios'] .sw.on {
+  background: var(--accent);
+}
+:root[data-glass-lite][data-skin='ios'] .theme-opt.active,
+:root[data-glass-lite][data-skin='ios'] .filter-tab.active {
+  background: var(--accent-weak);
+}
+:root[data-glass-lite][data-skin='ios'] .chip.active {
+  background: var(--accent-soft);
 }

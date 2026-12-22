@@ -26,6 +26,7 @@ import CitelApp from './apps/CitelApp'
 import PhyVlabApp from './apps/PhyVlabApp'
 import PhysicsLabApp from './apps/PhysicsLabApp'
 import PhyDemoApp from './apps/PhyDemoApp'
+import FocusApp from './apps/FocusApp'
 
 export default function AppEntryHost(props: AppEntryHostProps) {
   switch (props.entryId) {
@@ -61,6 +62,8 @@ export default function AppEntryHost(props: AppEntryHostProps) {
       return <PhysicsLabApp {...props} />
     case 'phydemo':
       return <PhyDemoApp {...props} />
+    case 'focus':
+      return <FocusApp {...props} />
     default:
       return <HomeworkApp {...props} />
   }

@@ -50,7 +50,15 @@ function exam(over: Partial<Exam> = {}): Exam {
 /** 渲染并返回 HTML；抛错则原样向上抛，由调用方判定 */
 function render(exams: Exam[], now: Date, onManageExams?: () => void): string {
   return renderToStaticMarkup(
-    createElement(ExamSprintCard, { exams, now, onManageExams })
+    createElement(ExamSprintCard, {
+      exams,
+      now,
+      onManageExams,
+      /* 折叠态现在由外部 settings 控制（第一批）；静态渲染固定传折叠，
+         与原先组件内部 useState(true) 的首帧行为一致，断言不变。 */
+      collapsed: true,
+      onToggleCollapsed: () => {}
+    })
   )
 }
 
